@@ -3,7 +3,10 @@ use std::path::{Component, Path, PathBuf};
 
 use rayon::prelude::*;
 use tomet_load::Vault;
-use tomet_semantics::{ExportDestination, ExportTarget, ExportType, document_config};
+use tomet_semantics::document_config;
+
+use crate::export_links::{ExportDestination, ExportTarget, rewrite_export_links};
+use crate::export_type::{ExportType, declared_path, declared_types};
 
 use crate::util::{format_parse_error, meta_title};
 
@@ -212,11 +215,7 @@ pub(crate) fn document_export_destinations(
     let config = document_config(doc);
 
     // The formats the document declares; CommonMark when it declares none.
-    let targets = if !config.export_type.is_empty() {
-        config.export_type.clone()
-    } else {
-        vec![ExportType::CommonMark]
-    };
+    let targets = declared_types(&config);
 
     let targets_len = targets.len();
     let stem = file_path
@@ -264,7 +263,7 @@ pub(crate) fn document_export_destinations(
             // Shared fallback when `--out` does not impose a destination
             let out_path = if let Some(p) = out_override {
                 Ok(Some(p))
-            } else if let Some(cfg_path) = config.export_path_for(&target) {
+            } else if let Some(cfg_path) = declared_path(&config, &target) {
                 declared_export_path(file_path, cfg_path, settings.project_root).map(Some)
             } else if targets_len == 1 {
                 Ok(None)
@@ -441,7 +440,7 @@ fn export_one(settings: &ExportSettings, file_path: &Path) -> anyhow::Result<One
 
         let mut render_doc = doc.clone();
         let export_dest = export_destination_for(out_path.as_deref(), &vault.root);
-        tomet_semantics::rewrite_export_links(&mut render_doc, export_dest, |vault_path| {
+        rewrite_export_links(&mut render_doc, export_dest, |vault_path| {
             let Ok(target_file) = vault.document_path(vault_path) else {
                 // Not a document of this vault; left as written.
                 return None;
