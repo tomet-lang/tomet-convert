@@ -34,5 +34,6 @@
     callout: (style: (content: block))
 ))
 ::workspace(
-  ignore: ("tmtroot/schema/catasto@0.1.0.vocabulary.tmt")
+  ignore:  ("tmtroot/schema/catasto@0.1.0.vocabulary.tmt")
+  unswept: ("tests/fixtures", "tests/ref", "tests/store")
 )

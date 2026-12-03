@@ -955,6 +955,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tomet-convert-tests"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tomet-ast",
+ "tomet-ast-parser",
+ "tomet-config",
+ "tomet-convert-html",
+ "tomet-convert-markdown",
+ "tomet-convert-pandoc",
+ "tomet-convert-typst",
+ "tomet-formatter",
+ "tomet-printer",
+ "tomet-semantics",
+ "tomet-style",
+ "tomet-vault",
+]
+
+[[package]]
 name = "tomet-convert-typst"
 version = "0.1.0"
 dependencies = [
@@ -1029,6 +1048,22 @@ dependencies = [
  "tomet-span",
  "tomet-tree",
  "tomet-type",
+]
+
+[[package]]
+name = "tomet-formatter"
+version = "0.5.0"
+source = "git+https://github.com/tomet-lang/tomet.git#27f19852c01b1540818f969da84a56b8ec7b9d5b"
+dependencies = [
+ "tomet-ast",
+ "tomet-ast-parser",
+ "tomet-config",
+ "tomet-cst",
+ "tomet-cst-parser",
+ "tomet-spelling",
+ "tomet-style",
+ "tomet-tree",
+ "unicode-width",
 ]
 
 [[package]]

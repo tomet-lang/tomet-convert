@@ -1,0 +1,13 @@
+::kind(blueprint)
+::blueprint(daily-note)
+::meta(
+  uuid: <$uuid(default: auto)>
+)
+
+=[ TODO ]#(todo)
+
+=[ Review ]#(review)
+
+=[ Feadback ]#(feadback)
+
+=[ Timeline ]#(timeline)

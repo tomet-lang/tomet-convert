@@ -14,7 +14,7 @@ does not relax the rule to fit the change it wanted to make.
   guard: (twrit: layers)
 
   layers: (
-    2: ("app")
+    2: ("app", "tests")
     1: ("crates/tomet-convert-markdown", "crates/tomet-convert-pandoc")
     0: ("crates/tomet-convert-html", "crates/tomet-convert-typst")
   )
@@ -27,7 +27,8 @@ upward ones are not.
 Layer 0 holds the writers that stand alone (`tomet-convert-html`,
 `tomet-convert-typst`). Layer 1 holds the two-way converters that reuse the
 HTML writer for raw HTML and comments (`tomet-convert-markdown`,
-`tomet-convert-pandoc`). Layer 2 is the `tomet-convert` command.
+`tomet-convert-pandoc`). Layer 2 is the `tomet-convert` command and the
+conversion tests over the corpus (`tests`).
 
 ==[ tmtroot-output-not-edited ]
 

@@ -1,0 +1,18 @@
+::kind(bookmark)
+
+@file(readme.md)
+[ 説明 ]
+
+@dir(src)
+[ ソースコード ]
+;@file(src/Cargo.toml)
+[ パッケージコンフィグ ]
+;@file(src/crates)
+[ Crates ]
+
+@dir(apps)
+[ ソースコード ]
+;@file(apps/Cargo.toml)
+[ パッケージコンフィグ ]
+;@file(apps/crates)
+[ Crates ]

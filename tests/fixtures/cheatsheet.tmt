@@ -1,0 +1,133 @@
+::format(
+  style: structural
+  /// [ (意図)[formatterが見る。視覚に長けたフォーマットであるために、
+  ///   @[一行ずつ](file:tmt/examples/bookmark.tmt)]や、@[エリアだけ改行](file:tmt/examples/scenario.tmt)などをフォーマッタや出力が合わせるために記入したい。
+  ///   だが、確かに、毎ファイル書くのはどうかとも思う。其の場合は、type(あるいは拡張子)で、別ファイルに宣言された設定を自動的に読み込むようにしたいかもしれない。 ]
+  // style:structural // one_per_line
+
+  // export_type:[ commonmark, #import(file:path) ]
+  // export_path:/readme.md
+)
+
+::meta(
+  key: value
+  type: person
+)
+
+/// [ special-casing exists for "import" anywhere. Renders as a generic
+///   element (`<div class="tm-element tm-import" data-file="...">`), same as
+///   any other unrecognized `@T`/`@name`. Kept commented so this file
+///   doesn't look like a working example. ]
+// #import(file:/settings.tmt)
+
+// [ REMOVED ]
+// `@links{}` -- a reference-link definitions container -- was removed:
+// provisional code that didn't fit tomet's direction, superseded by the
+// real element-id design (`#(id)`, see `Element::id`).
+
+// [ NOT implemented ]
+// @foot()[
+//   ::(id:asdf)[]
+// ]
+
+// [ NOT implemented ]
+// @tag[]
+// @[ ここには、英語しか入れれないということになる。 ]
+
+// [ NOT implemented ]
+// @(lang:sh)[
+//   sudo whoami
+//   ls --help
+// ]
+
+// [ これは、見にくくなるのでやりたくない。 ]
+// @vars(foo:bool,a:int,b:int){foo:true, a:1, b:2}
+// @var(foo:bool,a:int,b:int){foo:true, a:1, b:2}[ a + b ]
+// @(foo:bool){foo:true}
+
+// {$ ... } は構文解析のみ実装済み。評価(参照解決・関数計算)はtomet-resolve/
+// tomet-computeの未実装分。詳細: docs/reviews/2026-08-17-interpolation-syntax.md
+$(some_id)
+;$sum(a, b)
+
+@link[](url:https://)
+;@link[](file:/readme.md)
+;@link[](ref:1)
+
+@[](url:https://)
+@[](file:/readme.md)
+@[](ref:2)
+
+=[ heading ]#(1)
+==[ heading ]#(2)
+===[ heading ]#(3)
+
+// @index(){}
+// @icon()
+
+@embed[alt](url:https://)
+;@embed[alt](file:/readme.md)
+;@embed[alt](ref:3)
+// 現在のコードでは、src:になってしまっているので、要変更
+
+@raw(lang:sh)[
+sudo whoami
+ls --help
+]
+
+// A backtick fence nested in [content] carries its body verbatim --
+// byte-safe against an embedded "]" and newline-preserving (no inline
+// markup, no lazy-continuation folding).
+@memo[
+```
+don't forget: check [this] and [that]
+```
+]
+
+@quote[ 引用文 ]
+
+// @callout(caution)[
+//
+// ]
+
+@card(title:"題名")[ 分類を持たない、題名+本文の区画 ]
+
+// @myfunc()[]{}
+// @foo()[]{}
+
+- outline/list
+-. number1
+-. number2
+- (x) check          #(aaaaaa)
+- ( ) none
+- ( ) custom?
+- (TODO) custom
+
+1. aaaa
+
+**aaaa**
+*aaaa*
+@mark[aaaa]
+_aaaa_
+`aaaa`
+
+```(lang:sh)
+
+```
+
+---
+
+-----
+
+---[ Title ]---
+
+----[💫]----
+
+// line comment
+/* block comment */
+
+@table(align:"center")[
+[ title ][  sdfasdf   ][    fasdf    ][ sdffdsf ]
+[ title ][ sdfddfasdf ][ fasddfdfdff ][ sdffdsf ]
+[ title ][  sdfasdf   ][    fasdf    ][ sdffdsf ]
+]{}
