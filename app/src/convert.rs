@@ -1,5 +1,5 @@
 //! The engine behind every conversion `tomet-convert` is asked for by name
-//! (`--to` / `--from`, or a format the file extensions name).
+//! (`--to` / `--from`).
 //!
 //! A conversion only says which way it goes ([`Direction`]); how the input is
 //! read and where the result goes is the same for all of them. The input is a
@@ -40,21 +40,10 @@ impl Target {
     /// the defaults; the caller sets them.
     pub(crate) fn parse(name: &str) -> Option<Self> {
         Some(match name.to_ascii_lowercase().as_str() {
-            "md" | "markdown" | "commonmark" => Target::CommonMark,
+            "md" | "commonmark" => Target::CommonMark,
             "html" => Target::Html(HtmlOptions::default()),
-            "typst" | "typ" => Target::Typst,
-            "pandoc" | "json" => Target::Pandoc,
-            _ => return None,
-        })
-    }
-
-    /// The target a file extension stands for: the one each target writes.
-    pub(crate) fn from_extension(ext: &str) -> Option<Self> {
-        Some(match ext {
-            "md" => Target::CommonMark,
-            "html" => Target::Html(HtmlOptions::default()),
-            "typ" => Target::Typst,
-            "json" => Target::Pandoc,
+            "typst" => Target::Typst,
+            "pandoc" => Target::Pandoc,
             _ => return None,
         })
     }
@@ -93,17 +82,8 @@ impl Source {
     /// The source a format name stands for, in any case.
     pub(crate) fn parse(name: &str) -> Option<Self> {
         Some(match name.to_ascii_lowercase().as_str() {
-            "md" | "markdown" | "commonmark" => Source::CommonMark,
-            "pandoc" | "json" => Source::Pandoc,
-            _ => return None,
-        })
-    }
-
-    /// The source a file extension stands for.
-    pub(crate) fn from_extension(ext: &str) -> Option<Self> {
-        Some(match ext {
-            "md" => Source::CommonMark,
-            "json" => Source::Pandoc,
+            "md" | "commonmark" => Source::CommonMark,
+            "pandoc" => Source::Pandoc,
             _ => return None,
         })
     }

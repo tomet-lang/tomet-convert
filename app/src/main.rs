@@ -1,17 +1,17 @@
 //! `tomet-convert`: converts Tomet documents to and from other formats.
 //!
-//! Which way a conversion goes is named with `--to` / `--from`, or read from
-//! the file extensions when they name it: a `.md` or `.json` input is read
-//! into Tomet, and a Tomet input is written as the format `--out`'s extension
-//! names. How the input is read and where the result goes is `convert`'s.
+//! Without `--to` or `--from`, it writes what each document declares with
+//! `::export` (`export`'s). With one of them, it converts on the spot,
+//! whatever is declared (`convert`'s).
 
 mod convert;
+mod export;
 mod util;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{ArgGroup, Parser};
 
 use convert::{Direction, HtmlOptions, Plan, Source, Target};
 
@@ -19,37 +19,45 @@ use convert::{Direction, HtmlOptions, Plan, Source, Target};
 #[command(
     name = "tomet-convert",
     version,
-    about = "Convert Tomet documents to and from other formats"
+    about = "Convert Tomet documents to and from other formats",
+    group(ArgGroup::new("direction").args(["to", "from"]))
 )]
 struct Cli {
-    /// A file, a directory, or `-` for standard input.
+    /// A file, a directory, or `-` for standard input (defaults to ".").
+    #[arg(default_value = ".")]
     path: PathBuf,
 
-    /// Write this format: md (markdown, commonmark), html, typst (typ) or
-    /// pandoc (json, Pandoc's JSON AST, which `pandoc -f json` reads).
-    #[arg(long, value_name = "FORMAT", conflicts_with = "from")]
+    /// Write this format, whatever the documents declare: md (commonmark),
+    /// html, typst or pandoc (Pandoc's JSON AST, which `pandoc -f json`
+    /// reads).
+    #[arg(long, value_name = "FORMAT")]
     to: Option<String>,
 
-    /// Read this format into Tomet: md (markdown, commonmark) or pandoc
-    /// (json, from `pandoc -t json`).
+    /// Read this format into Tomet: md (commonmark) or pandoc (Pandoc's JSON
+    /// AST, from `pandoc -t json`).
     #[arg(long, value_name = "FORMAT")]
     from: Option<String>,
 
-    /// Write here instead of standard output: a file, or a directory (a file
-    /// keeps its name there; a directory keeps its structure there).
+    /// Write here instead of where the documents declare (or, with --to or
+    /// --from, instead of standard output): a file, or a directory.
     #[arg(short, long, value_name = "PATH", conflicts_with = "in_place")]
     out: Option<PathBuf>,
 
-    /// Write next to each source, with the new extension.
+    /// Compare each declared output with what its source renders to now,
+    /// without writing anything. Exits 1 if any differ or are missing.
+    #[arg(long)]
+    check: bool,
+
+    /// With --to or --from: write next to each source, with the new extension.
     #[arg(short, long)]
     in_place: bool,
 
-    /// Convert and check, and write nothing.
+    /// With --to or --from: convert and check, and write nothing.
     #[arg(long)]
     dry_run: bool,
 
-    /// Delete each source once its result is written. Only when reading into
-    /// Tomet, and only with --out or --in-place.
+    /// With --from: delete each source once its result is written, with
+    /// --out or --in-place.
     #[arg(long)]
     remove_original: bool,
 
@@ -58,11 +66,12 @@ struct Cli {
     #[arg(long)]
     advanced: bool,
 
-    /// HTML: the `<html lang="...">` of the page.
+    /// With --to html: the `<html lang="...">` of the page.
     #[arg(long, value_name = "LANG")]
     lang: Option<String>,
 
-    /// HTML: the rendered body alone, with no `<html>`/`<head>` around it.
+    /// With --to html: the rendered body alone, with no `<html>`/`<head>`
+    /// around it.
     #[arg(long)]
     body: bool,
 }
@@ -72,20 +81,31 @@ const USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let direction = match direction(&cli) {
-        Ok(direction) => direction,
-        Err(message) => {
+    jobserver_gate::init_from_env();
+
+    let result = if cli.to.is_none() && cli.from.is_none() {
+        if let Err(message) = declared_only(&cli) {
             eprintln!("error: {message}");
             return ExitCode::from(USAGE);
         }
+        export::export_cmd(&cli.path, cli.out.as_deref(), cli.advanced, cli.check)
+    } else {
+        let direction = match direction(&cli) {
+            Ok(direction) => direction,
+            Err(message) => {
+                eprintln!("error: {message}");
+                return ExitCode::from(USAGE);
+            }
+        };
+        let plan = Plan {
+            out: cli.out.as_deref(),
+            in_place: cli.in_place,
+            dry_run: cli.dry_run,
+            remove_original: cli.remove_original,
+        };
+        convert::run(&cli.path, &direction, &plan)
     };
-    let plan = Plan {
-        out: cli.out.as_deref(),
-        in_place: cli.in_place,
-        dry_run: cli.dry_run,
-        remove_original: cli.remove_original,
-    };
-    match convert::run(&cli.path, &direction, &plan) {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error:#}");
@@ -94,23 +114,39 @@ fn main() -> ExitCode {
     }
 }
 
-/// Which way to convert, from the flags or else the extensions, with the
-/// options that only one way can take refused on the other.
+/// Refuses what only a conversion asked for by name can take, when writing
+/// what the documents declare.
+fn declared_only(cli: &Cli) -> Result<(), String> {
+    let named_only = [
+        (cli.in_place, "--in-place"),
+        (cli.dry_run, "--dry-run"),
+        (cli.remove_original, "--remove-original"),
+        (cli.lang.is_some(), "--lang"),
+        (cli.body, "--body"),
+    ];
+    match named_only.iter().find(|(given, _)| *given) {
+        Some((_, flag)) => Err(format!(
+            "{flag} is for a conversion asked for with --to or --from"
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Which way to convert, from `--to` or `--from`, with the options that only
+/// one way can take refused on the other.
 fn direction(cli: &Cli) -> Result<Direction, String> {
-    let direction = if let Some(name) = &cli.to {
-        Direction::To(Target::parse(name).ok_or_else(|| {
+    if cli.check {
+        return Err("--check is for the outputs the documents declare: drop --to/--from".into());
+    }
+    let direction = match (&cli.to, &cli.from) {
+        (Some(name), _) => Direction::To(Target::parse(name).ok_or_else(|| {
             format!("unknown format `{name}` for --to: use md, html, typst or pandoc")
-        })?)
-    } else if let Some(name) = &cli.from {
-        Direction::From(
+        })?),
+        (None, Some(name)) => Direction::From(
             Source::parse(name)
                 .ok_or_else(|| format!("unknown format `{name}` for --from: use md or pandoc"))?,
-        )
-    } else {
-        inferred(cli).ok_or(
-            "name the format with --to <FORMAT> or --from <FORMAT>, \
-             or give a file whose extension names it",
-        )?
+        ),
+        (None, None) => unreachable!("only called with --to or --from"),
     };
 
     let html_only = cli.advanced || cli.lang.is_some() || cli.body;
@@ -135,22 +171,4 @@ fn direction(cli: &Cli) -> Result<Direction, String> {
         })),
         other => other,
     })
-}
-
-/// The direction the extensions name: a Markdown or Pandoc JSON file is read
-/// into Tomet; a Tomet file is written as the format of the `--out` file.
-fn inferred(cli: &Cli) -> Option<Direction> {
-    if !util::is_stdin(&cli.path) && cli.path.is_file() {
-        if let Some(source) = extension(&cli.path).and_then(Source::from_extension) {
-            return Some(Direction::From(source));
-        }
-    }
-    let out = cli.out.as_deref().filter(|out| !out.is_dir())?;
-    extension(out)
-        .and_then(Target::from_extension)
-        .map(Direction::To)
-}
-
-fn extension(path: &Path) -> Option<&str> {
-    path.extension().and_then(|ext| ext.to_str())
 }

@@ -28,7 +28,13 @@ tomet-load-config = { workspace = true }
 tomet-printer     = { workspace = true }
 tomet-scalar      = { workspace = true }
 tomet-semantics   = { workspace = true }
+#--- Tomet ecosystem ---
+jobserver-gate = { workspace = true }
 #--- Crates.io ---
-anyhow     = { workspace = true }
-clap       = { workspace = true }
-serde_json = { workspace = true }
+anyhow         = { workspace = true }
+clap           = { workspace = true }
+rayon          = { workspace = true }
+serde_json     = { workspace = true }
+
+[dev-dependencies]
+nanoid = { workspace = true }

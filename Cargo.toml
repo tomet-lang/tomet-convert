@@ -34,10 +34,14 @@ tomet-scalar      = { git = "https://github.com/tomet-lang/tomet.git" }
 tomet-semantics   = { git = "https://github.com/tomet-lang/tomet.git" }
 tomet-span        = { git = "https://github.com/tomet-lang/tomet.git" }
 tomet-tree        = { git = "https://github.com/tomet-lang/tomet.git" }
+#--- Tomet ecosystem ---
+jobserver-gate = { git = "https://github.com/tomet-lang/jobserver-gate.git" }
 #--- Crates.io ---
 anyhow         = "1"
 clap           = { version = "4.6", features = ["derive"] }
+nanoid         = "0.4"
 pulldown-cmark = "0.13"
+rayon          = "1"
 serde          = { version = "1", features = ["derive"] }
 serde_json     = { version = "1", features = ["preserve_order"] }
 serde_yaml     = "0.9"
