@@ -1,0 +1,39 @@
+::kind(writ)
+
+=[ Writ: workspace root ]
+
+Rules the tomet-convert repository obeys.
+
+Only the author edits this file. An agent that finds a rule in its way
+proposes an edit here and stops. It does not work around the rule, and it
+does not relax the rule to fit the change it wanted to make.
+
+==[ crate-layering ]
+
+@rule(crate-layering){
+  guard: (twrit: layers)
+
+  layers: (
+    2: ("app")
+    1: ("crates/tomet-convert-markdown", "crates/tomet-convert-pandoc")
+    0: ("crates/tomet-convert-html", "crates/tomet-convert-typst")
+  )
+}
+
+Every workspace member belongs to exactly one layer, and depends only on
+layers strictly below its own. Same-layer dependencies are allowed;
+upward ones are not.
+
+Layer 0 holds the writers that stand alone (`tomet-convert-html`,
+`tomet-convert-typst`). Layer 1 holds the two-way converters that reuse the
+HTML writer for raw HTML and comments (`tomet-convert-markdown`,
+`tomet-convert-pandoc`). Layer 2 is the `tomet-convert` command.
+
+==[ tmtroot-output-not-edited ]
+
+@rule(tmtroot-output-not-edited){
+  guard: (runs: "just docs-check")
+}
+
+A file exported from @dir(tmtroot/) is generated. Do not hand-edit it. Edit
+the source and re-export.

@@ -1,0 +1,61 @@
+::id(doc-design)
+::meta(
+  lang: en
+)
+
+=[ tomet-convert design ]
+
+Agreed with the author on 2026-12-03. What is decided is under "Decided"; the rest is "Open".
+
+==[ Decided ]
+
+===[ The line between tomet and tomet-convert ]
+
+The criterion is whether a piece of code knows a format other than Tomet.
+
+-| `tomet` keeps what knows only Tomet: `check`, `format`, `ast`, `stats`, `check-links`, `new`, `refactor`, `standalone`, `roundtrip`, `spec`. It also offers, as libraries, the two steps every conversion starts with: binding a document's names against the vocabularies in scope (`Vault::parse`, `Bindings`) and settling its values (`Vault::prepare`, which evaluates every `{$ ... }`).
+-| `tomet-convert` keeps everything that knows another format, in both directions: the writers and readers for CommonMark, HTML, Typst and Pandoc, the corpus importers (wikitext, Aozora Bunko) and the formats to come (PDF through Typst, docx, EPUB, vault migrations).
+-| A writer's only tie to the language is `Bindings::classify_lenient`, which tells it what an element name stands for. That is a library call, not a reason for the writer to live in `tomet`.
+-| `tomet-convert` uses `tomet`'s crates as libraries, as `tomet-shelf` does. Nothing is handed between the two programs.
+-| `standalone` is Tomet to Tomet, so it stays in `tomet`; its crate is renamed `tomet-standalone` there.
+
+===[ export moves here ]
+
+`tomet export` does four things in one pass: bind names, settle values, decide where each declared output goes (with its link rewriting and `--check`), and map to a format. The first two are the language's. The last two exist only for the output, so they move here: the destination rules, the refusal of a destination outside the vault, the rewriting of links to other documents' outputs (`export_links.rs` in `tomet-semantics` today), the format list (`ExportType`), and `--check`.
+
+`::export` stays a `std` declaration. It states a fact about the document: which files are made from it. `tomet` checks its shape and treats a format name as an opaque name; `tomet-convert` decides what the name means.
+
+===[ One verb ]
+
+`tomet-convert <path>` writes the outputs the document declares (Phase 2). `tomet-convert <path> --to F` converts on the spot, whatever is declared. This is the shape of `quarto render`.
+
+===[ The declaration names outputs, not formats ]
+
+Each entry is an output path. Its format comes from its extension, and is written out only when the extension does not say. Options belong to the output they are for:
+
+```tm
+`` ::export("README.md")
+`` ::export("README.md", "manual.pdf": (paper: a4))
+```
+
+Both parse today (checked on tomet `27f19852`); only `std.export`'s own check refuses an unnamed value, and that is the part to change.
+
+Why, from what the current shape does (checked on tomet `27f19852`):
+
+-| `::export(type: (commonmark, html), path: "README.md")`, the example in `std.export`'s own spec, writes `README.md` twice. HTML wins, and `export --check` then fails for good, because the CommonMark it compares is not what is on disk.
+-| A misspelled key (`typ:`, `pth:`) passes `tomet check` and exports CommonMark to standard output with exit 0.
+-| A format can have only one output, and there is nowhere to put a format's options.
+
+==[ Phases ]
+
++ The repository and the conversions asked for by name (`--to`, `--from`, or the extensions). `tomet` is not changed.
++ export: the new `::export` in `tomet` (shape, unknown keys refused, a `tomet refactor` rule from the old shape), declared outputs written here, then `export` and the six conversion commands removed from `tomet` in one go and `sisho check` / `sisho fix` pointed here.
++ The corpus importers (wikitext, Aozora Bunko) from `tomet-corpus`.
++ New formats: PDF through Typst, docx.
++ What follows: `sisho convert` as a pass-through, whether `sisho serve` stays, `sisho-desk`'s migration on `tomet-convert-markdown`, and which bindings keep conversions.
+
+==[ Open ]
+
+-| Which output a link to another document points at, when that document has two outputs of the same format.
+-| The "generated from" note: `tomet-convert` writes it itself, since it knows the source path and each format's comment syntax; its wording and place are not settled.
+-| Only formats that give the same bytes every time may be declared, so `--check` keeps one meaning. PDF through Typst looks reproducible (typst-kit fixes "today" for `SOURCE_DATE_EPOCH`; typst-pdf writes a date only when the document has one) but is not verified.

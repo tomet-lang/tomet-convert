@@ -1,0 +1,34 @@
+[package]
+name                   = "tomet-convert"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+description            = "Converts Tomet documents to and from other formats."
+license.workspace      = true
+repository.workspace   = true
+publish                = false
+
+[[bin]]
+name = "tomet-convert"
+path = "src/main.rs"
+
+[dependencies]
+tomet-convert-html     = { workspace = true }
+tomet-convert-markdown = { workspace = true }
+tomet-convert-pandoc   = { workspace = true }
+tomet-convert-typst    = { workspace = true }
+#--- Tomet ---
+tomet-ast         = { workspace = true }
+tomet-ast-parser  = { workspace = true }
+tomet-config      = { workspace = true }
+tomet-declaration = { workspace = true }
+tomet-indexer     = { workspace = true }
+tomet-load        = { workspace = true }
+tomet-load-config = { workspace = true }
+tomet-printer     = { workspace = true }
+tomet-scalar      = { workspace = true }
+tomet-semantics   = { workspace = true }
+#--- Crates.io ---
+anyhow     = { workspace = true }
+clap       = { workspace = true }
+serde_json = { workspace = true }
