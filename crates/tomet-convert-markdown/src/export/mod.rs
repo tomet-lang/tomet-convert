@@ -1,4 +1,4 @@
-//! `tomet_ast::File` -> CommonMark, hand-written: the output space
+//! `tomet_ast::Document` -> CommonMark, hand-written: the output space
 //! is much smaller than the input space, so there is no crate worth
 //! pulling in for it.
 //!
@@ -16,13 +16,13 @@ mod tests;
 use escape::{escape_attr, escape_text, fence_for};
 
 use tomet_ast::{
-    Block, ElementView, File, Inline, Interpolation, List, ListItem, Placement, Section, Tuple,
+    Block, Document, ElementView, Expression, Inline, List, ListItem, Placement, Section, Tuple,
     Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{
     Bindings, ElementKind, FootnoteRegistry, LIST_MARKER_POSITIONAL_KEY, TargetScheme,
-    comment_text, element_args_view, extract_tags, heading_level, is_attribute_key, is_directive,
+    comment_text, element_args_view, extract_tags, heading_level, is_attribute, is_attribute_key,
     link_target, list_marker_view, path_target, target_scheme,
 };
 use tomet_tree::ValueExt;
@@ -45,7 +45,7 @@ struct MarkdownCtx<'a> {
 /// what its name resolves to there, so an aliased `@ng.node` is written as the `node-graph.node`
 /// it is. Whoever loaded the document builds them (a vault's `bindings`); a caller with no vault
 /// binds the vocabularies tomet carries (`LoadedVocabularies::default().bindings_for(doc)`).
-pub fn to_markdown(doc: &File, bindings: &Bindings) -> String {
+pub fn to_markdown(doc: &Document, bindings: &Bindings) -> String {
     let footnotes = FootnoteRegistry::from_file(doc);
     let cx = MarkdownCtx {
         footnotes: &footnotes,
@@ -82,7 +82,7 @@ fn render_block(cx: &MarkdownCtx, block: &Block, out: &mut String) {
         }
         Block::Section(sec) => render_section(cx, sec, out),
         Block::List(list) => render_list(cx, list, out),
-        Block::Interp(interp) => {
+        Block::Expr(interp) => {
             out.push_str(&render_interp(interp));
             out.push_str("\n\n");
         }
@@ -91,7 +91,7 @@ fn render_block(cx: &MarkdownCtx, block: &Block, out: &mut String) {
             out.push_str(&escape_text(&tomet_printer::hole_to_tm(hole)));
             out.push_str("\n\n");
         }
-        Block::TypeSeat(seat) => {
+        Block::TypeSlot(seat) => {
             out.push_str(&escape_text(&seat.to_string()));
             out.push_str("\n\n");
         }
@@ -242,9 +242,9 @@ fn inline_to_md(cx: &MarkdownCtx, inlines: &[Inline]) -> String {
             // was rejected for tomet's own source syntax.
             Inline::LineBreak(_) => out.push_str("\\\n"),
             Inline::Element(el) => out.push_str(&element_to_md(cx, el.as_view(), true)),
-            Inline::Interp(interp) => out.push_str(&render_interp(interp)),
+            Inline::Expr(interp) => out.push_str(&render_interp(interp)),
             Inline::Hole(hole) => out.push_str(&escape_text(&tomet_printer::hole_to_tm(hole))),
-            Inline::TypeSeat(seat) => out.push_str(&escape_text(&seat.to_string())),
+            Inline::TypeSlot(seat) => out.push_str(&escape_text(&seat.to_string())),
         }
     }
     out
@@ -257,7 +257,7 @@ fn element_to_md(cx: &MarkdownCtx, el: ElementView<'_>, inline: bool) -> String 
         // rendering of their own. The list lives in `tomet-semantics` so
         // the three writers cannot drift apart -- which they did, all
         // three missing `settings` and `import`.
-        _ if is_directive(&kind) => String::new(),
+        _ if is_attribute(&kind) => String::new(),
         // Block-position only, same as CommonMark's own headings and
         // Tomet's own `#[x]` grammar -- a nested/inline `@heading(...)`
         // (`inline == true`) falls through to generic/custom rendering
@@ -361,7 +361,7 @@ fn render_table(cx: &MarkdownCtx, el: ElementView<'_>) -> String {
 /// `tomet_load::Vault`. The honest output for that is the source
 /// spelling: rendering nothing would hide it, and evaluating it here is
 /// not this crate's job.
-fn render_interp(interp: &Interpolation) -> String {
+fn render_interp(interp: &Expression) -> String {
     interp.to_string()
 }
 
@@ -597,9 +597,9 @@ fn blocks_to_plain(blocks: &[Block]) -> String {
                     s.push_str(&blocks_to_plain(&item.content));
                 }
             }
-            Block::Interp(_) => {}
+            Block::Expr(_) => {}
             Block::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Block::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Block::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s
@@ -623,9 +623,9 @@ fn inlines_to_plain(inlines: &[Inline]) -> String {
                     s.push_str(&blocks_to_plain(content));
                 }
             }
-            Inline::Interp(_) => {}
+            Inline::Expr(_) => {}
             Inline::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Inline::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Inline::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s

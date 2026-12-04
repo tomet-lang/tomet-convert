@@ -19,7 +19,7 @@ use tomet_convert_tests::{assert_snapshot, parseable_corpus, snapshot_name};
 #[test]
 fn html_output_matches_reference() {
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         // `render_body` rather than `render_page`: the page wrapper is
         // boilerplate, and pinning it would make every fixture's
@@ -34,7 +34,7 @@ fn html_output_matches_reference() {
 #[test]
 fn markdown_output_matches_reference() {
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         assert_snapshot(
             &snapshot_name(&rel, "md"),
@@ -46,7 +46,7 @@ fn markdown_output_matches_reference() {
 #[test]
 fn typst_output_matches_reference() {
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         assert_snapshot(
             &snapshot_name(&rel, "typ"),
@@ -61,7 +61,7 @@ fn markdown_import_export_is_stable() {
     // design, so this does not assert a round trip -- it pins where the
     // losses currently land.
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         let exported =
             tomet_convert_markdown::to_markdown(&doc, &tomet_convert_tests::carried(&doc));
@@ -82,7 +82,7 @@ fn pandoc_output_matches_reference() {
     // `pandoc -f json` reads, so the reference is the wire format
     // itself -- a change here is a change to what Pandoc will accept.
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         let json = serde_json::to_string_pretty(&tomet_convert_pandoc::to_pandoc(
             &doc,
@@ -102,7 +102,7 @@ fn pandoc_round_trip_is_stable() {
     // trip -- it pins where the losses land, so a change in them shows up
     // as a diff rather than as a surprise.
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         let back = tomet_convert_pandoc::from_pandoc(&tomet_convert_pandoc::to_pandoc(
             &doc,
@@ -110,7 +110,7 @@ fn pandoc_round_trip_is_stable() {
         ));
         assert_snapshot(
             &snapshot_name(&rel, "pandoc.roundtrip.tmt"),
-            &tomet_printer::document_to_tm(&back),
+            &tomet_printer::document_to_tmt(&back),
         );
     }
 }

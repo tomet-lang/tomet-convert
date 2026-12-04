@@ -1,4 +1,4 @@
-//! CommonMark -> `tomet_ast::File`, folding `pulldown-cmark`'s
+//! CommonMark -> `tomet_ast::Document`, folding `pulldown-cmark`'s
 //! event stream directly (no intermediate tree) using an explicit frame
 //! stack, one frame per currently-open tag.
 //!
@@ -30,13 +30,13 @@
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use tomet_ast::{
-    Block, Data, Element, File, Inline, LineBreak, List, ListItem, Name, Paragraph, Placement,
+    Block, Data, Document, Element, Inline, LineBreak, List, ListItem, Name, Paragraph, Placement,
     RawText, Section, SoftBreak, Text, Tuple, TupleEntry, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{ElementKind, classify_std_lenient, comment_element};
 use tomet_span::Span;
-use tomet_tree::{declaration_new, element_new, list, list_item};
+use tomet_tree::{attribute_new, element_new, list, list_item};
 
 mod frontmatter;
 mod table;
@@ -133,11 +133,11 @@ pub(super) fn wrap_inline_content(inlines: Vec<Inline>) -> Vec<Block> {
     }
 }
 
-pub fn from_markdown(src: &str) -> File {
+pub fn from_markdown(src: &str) -> Document {
     from_markdown_with_options(src, &ImportOptions::default())
 }
 
-pub fn from_markdown_with_options(src: &str, options: &ImportOptions) -> File {
+pub fn from_markdown_with_options(src: &str, options: &ImportOptions) -> Document {
     let (frontmatter, markdown_body) = frontmatter::extract_yaml_frontmatter(src);
     let preprocessed_body = preprocess_markdown_tables(markdown_body);
 
@@ -170,13 +170,13 @@ pub fn from_markdown_with_options(src: &str, options: &ImportOptions) -> File {
         let had_id = id.is_some();
         if let Some((pos, text)) = id {
             entries.remove(pos);
-            let mut id_declaration = declaration_new("id");
+            let mut id_declaration = attribute_new("id");
             id_declaration.data.args =
                 Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(text))]));
             header.push(id_declaration);
         }
         if !had_id || !entries.is_empty() {
-            let mut meta_declaration = declaration_new("meta");
+            let mut meta_declaration = attribute_new("meta");
             meta_declaration.data.args = Some(Tuple::from_named(entries));
             header.push(meta_declaration);
         }
@@ -251,7 +251,7 @@ pub fn from_markdown_with_options(src: &str, options: &ImportOptions) -> File {
         Frame::Blocks(blocks) => structure_sections(blocks),
         _ => Vec::new(),
     };
-    let mut doc = File::new(header, body, Span::dummy());
+    let mut doc = Document::new(header, body, Span::dummy());
     wikilink::post_process_document_wikilinks(&mut doc);
     doc
 }
@@ -282,8 +282,8 @@ fn structure_sections(blocks: Vec<Block>) -> Vec<Block> {
             | Block::Element(_)
             | Block::List(_)
             | Block::Hole(_)
-            | Block::TypeSeat(_)
-            | Block::Interp(_) => {
+            | Block::TypeSlot(_)
+            | Block::Expr(_) => {
                 if let Some(top) = stack.last_mut() {
                     top.blocks.push(block);
                 } else {
@@ -434,7 +434,7 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
 
                     data: Data {
                         args: Some(args),
-                        value: None,
+                        meta: None,
                     },
 
                     content: Some(wrap_inline_content(content)),
@@ -454,7 +454,7 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
 
                     data: Data {
                         args: None,
-                        value: None,
+                        meta: None,
                     },
 
                     content: Some(wrap_inline_content(content)),
@@ -485,7 +485,7 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
 
                 placement: Placement::Block,
 
-                data: Data { args, value: None },
+                data: Data { args, meta: None },
 
                 content: Some(vec![Block::Paragraph(Paragraph::new(
                     vec![Inline::Raw(RawText::new(text, Span::dummy()))],
@@ -608,7 +608,7 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
                         "target".to_string(),
                         Value::Scalar(Scalar::Text(dest)),
                     )])),
-                    value: None,
+                    meta: None,
                 },
 
                 content: Some(wrap_inline_content(inlines)),
@@ -637,7 +637,7 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
                         "target".to_string(),
                         Value::Scalar(Scalar::Text(dest)),
                     )])),
-                    value: None,
+                    meta: None,
                 },
 
                 content,
@@ -699,7 +699,7 @@ pub(super) fn wrap_inline(tag: &str, content: Vec<Inline>) -> Inline {
 
         data: Data {
             args: None,
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_inline_content(content)),
@@ -773,8 +773,8 @@ fn push_block(stack: &mut [Frame], block: Block) {
             | Block::Element(_)
             | Block::Section(_)
             | Block::Hole(_)
-            | Block::TypeSeat(_)
-            | Block::Interp(_) => merge_block_into(content, block),
+            | Block::TypeSlot(_)
+            | Block::Expr(_) => merge_block_into(content, block),
         },
         _ => {}
     }
@@ -822,14 +822,14 @@ fn merge_block_into(content: &mut Vec<Inline>, block: Block) {
             }
             content.push(Inline::Element(el));
         }
-        Block::Interp(interp) => {
+        Block::Expr(interp) => {
             if !content.is_empty() {
                 content.push(Inline::Text(Text::new(" ", Span::dummy())));
             }
-            content.push(Inline::Interp(interp));
+            content.push(Inline::Expr(interp));
         }
         // What a document says about itself is not content to flatten.
-        Block::Hole(_) | Block::TypeSeat(_) => {}
+        Block::Hole(_) | Block::TypeSlot(_) => {}
         Block::Section(sec) => {
             extend_spaced(content, sec.title);
             for child in sec.blocks {

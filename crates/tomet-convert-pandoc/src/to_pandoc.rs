@@ -1,13 +1,13 @@
-//! `tomet_ast::File` -> Pandoc's AST.
+//! `tomet_ast::Document` -> Pandoc's AST.
 
 use tomet_ast::{
-    Block as TmBlock, BodyView, ElementView, Entry, File, Group, Id, Inline as TmInline,
-    Interpolation, List, Placement, Value,
+    Block as TmBlock, BodyView, Document, ElementView, Entry, Expression, Id, Inline as TmInline,
+    List, MetaGroup, Placement, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{
     Bindings, ElementKind, TableRow, comment_text, element_args_view, flatten_data,
-    flatten_element_data, heading_level, is_directive, link_target, parse_table_rows, path_target,
+    flatten_element_data, heading_level, is_attribute, link_target, parse_table_rows, path_target,
 };
 use tomet_tree::ValueExt;
 
@@ -36,14 +36,14 @@ struct PandocCtx<'a> {
 /// class an unaliased `@node-graph.node` gets. Whoever loaded the document builds them (a vault's
 /// `bindings`); a caller with no vault binds the vocabularies tomet carries
 /// (`LoadedVocabularies::default().bindings_for(doc)`).
-pub fn to_pandoc(doc: &File, bindings: &Bindings) -> PandocDoc {
+pub fn to_pandoc(doc: &Document, bindings: &Bindings) -> PandocDoc {
     let cx = &PandocCtx { bindings };
     let mut blocks = Vec::new();
     for block in &doc.body {
         blocks.extend(block_to_pandoc(cx, block));
     }
     let mut out = PandocDoc::new(blocks);
-    if let Some(Value::Tuple(entries)) = tomet_declaration::document_meta(doc) {
+    if let Some(Value::Tuple(entries)) = tomet_attribute::document_meta(doc) {
         out.meta = entries
             .named()
             .map(|(k, v)| (k.to_string(), meta_value(v)))
@@ -51,7 +51,7 @@ pub fn to_pandoc(doc: &File, bindings: &Bindings) -> PandocDoc {
     }
     // The identity of a document is the declaration `::id(...)`; Pandoc's metadata map is where
     // it goes, as `id`.
-    if let Some(id) = tomet_declaration::document_id(doc) {
+    if let Some(id) = tomet_attribute::document_id(doc) {
         out.meta.insert(
             "id".to_string(),
             MetaValue::MetaInlines(text_to_inlines(&id)),
@@ -98,14 +98,14 @@ fn meta_value(v: &Value) -> MetaValue {
         }
         // A call (e.g. a `type: list(string)`) has no meaning as
         // document metadata; nothing writes one into `::meta` today.
-        Value::Call(..) => MetaValue::MetaString(String::new()),
+        Value::Constructor(..) => MetaValue::MetaString(String::new()),
         // Same treatment as `Call`: Pandoc's `MetaValue` has no element
         // concept, and `::meta(icon: @doc.icon("x"))`'s whole point is that
         // nothing resolves or renders the embedded element anyway.
         Value::Element(_) => MetaValue::MetaString(String::new()),
         // Same treatment again: an interpolation is not known until it is
         // evaluated, and Pandoc has no place to keep it unevaluated.
-        Value::Interp(_) | Value::Hole(_) | Value::TypeSeat(_) => {
+        Value::Expr(_) | Value::Hole(_) | Value::TypeSlot(_) => {
             MetaValue::MetaString(String::new())
         }
         // Same treatment as `Element`/`Call`: no metadata concept for
@@ -123,9 +123,9 @@ fn block_to_pandoc(cx: &PandocCtx, block: &TmBlock) -> Vec<Block> {
     match block {
         TmBlock::Paragraph(p) => content_to_blocks(cx, &p.content),
         TmBlock::Element(el) => element_to_blocks(cx, el.as_view()),
-        TmBlock::Interp(interp) => vec![Block::Para(vec![interp_inline(interp)])],
+        TmBlock::Expr(interp) => vec![Block::Para(vec![interp_inline(interp)])],
         TmBlock::Hole(hole) => vec![Block::Para(vec![hole_inline(hole)])],
-        TmBlock::TypeSeat(seat) => vec![Block::Para(vec![type_seat_inline(seat)])],
+        TmBlock::TypeSlot(seat) => vec![Block::Para(vec![type_seat_inline(seat)])],
         TmBlock::Section(sec) => {
             let mut blocks = if !sec.title.is_empty() {
                 vec![Block::Header(
@@ -148,7 +148,7 @@ fn block_to_pandoc(cx: &PandocCtx, block: &TmBlock) -> Vec<Block> {
 /// An element in block position.
 fn element_to_blocks(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Block> {
     let kind = cx.bindings.classify_lenient(el.name);
-    if is_directive(&kind) {
+    if is_attribute(&kind) {
         return Vec::new();
     }
     match kind.as_str() {
@@ -232,7 +232,7 @@ fn element_to_blocks(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Block> {
 /// An element in inline position.
 fn element_to_inlines(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Inline> {
     let kind = cx.bindings.classify_lenient(el.name);
-    if is_directive(&kind) {
+    if is_attribute(&kind) {
         return Vec::new();
     }
     match kind.as_str() {
@@ -344,9 +344,9 @@ fn blocks_to_inlines_lossy(cx: &PandocCtx, blocks: &[TmBlock]) -> Vec<Inline> {
         match block {
             TmBlock::Paragraph(p) => out.extend(inlines_to_pandoc(cx, &p.content)),
             TmBlock::Element(el) => out.extend(element_to_inlines(cx, el.as_view())),
-            TmBlock::Interp(interp) => out.push(interp_inline(interp)),
+            TmBlock::Expr(interp) => out.push(interp_inline(interp)),
             TmBlock::Hole(hole) => out.push(hole_inline(hole)),
-            TmBlock::TypeSeat(seat) => out.push(type_seat_inline(seat)),
+            TmBlock::TypeSlot(seat) => out.push(type_seat_inline(seat)),
             TmBlock::Section(sec) => out.extend(inlines_to_pandoc(cx, &sec.title)),
             TmBlock::List(list) => {
                 for item in &list.items {
@@ -383,13 +383,13 @@ fn content_to_blocks(cx: &PandocCtx, inlines: &[TmInline]) -> Vec<Block> {
                 blocks.extend(element_to_blocks(cx, el.as_view()));
             }
             TmInline::Element(el) => run.extend(element_to_inlines(cx, el.as_view())),
-            TmInline::Interp(interp) => run.push(interp_inline(interp)),
+            TmInline::Expr(interp) => run.push(interp_inline(interp)),
             TmInline::Text(t) => run.extend(text_to_inlines(&t.value)),
             TmInline::Raw(t) => run.extend(text_to_inlines(&t.value)),
             TmInline::SoftBreak(_) => run.push(Inline::SoftBreak),
             TmInline::LineBreak(_) => run.push(Inline::LineBreak),
             TmInline::Hole(hole) => run.push(hole_inline(hole)),
-            TmInline::TypeSeat(seat) => run.push(type_seat_inline(seat)),
+            TmInline::TypeSlot(seat) => run.push(type_seat_inline(seat)),
         }
     }
     flush_run(&mut run, &mut blocks);
@@ -429,9 +429,9 @@ fn element_content_to_blocks(cx: &PandocCtx, blocks: &[TmBlock]) -> Vec<Block> {
                 }
             }
             TmBlock::Element(el) => out.extend(element_to_blocks(cx, el.as_view())),
-            TmBlock::Interp(interp) => out.push(Block::Para(vec![interp_inline(interp)])),
+            TmBlock::Expr(interp) => out.push(Block::Para(vec![interp_inline(interp)])),
             TmBlock::Hole(hole) => out.push(Block::Para(vec![hole_inline(hole)])),
-            TmBlock::TypeSeat(seat) => out.push(Block::Para(vec![type_seat_inline(seat)])),
+            TmBlock::TypeSlot(seat) => out.push(Block::Para(vec![type_seat_inline(seat)])),
             // No direct Pandoc equivalent for a nested section; a header
             // plus its own blocks is the closest shape.
             TmBlock::Section(sec) => {
@@ -468,9 +468,9 @@ fn blocks_to_pandoc_inlines(cx: &PandocCtx, blocks: &[TmBlock]) -> Vec<Inline> {
         match block {
             TmBlock::Paragraph(p) => out.extend(inlines_to_pandoc(cx, &p.content)),
             TmBlock::Element(el) => out.extend(element_to_inlines(cx, el.as_view())),
-            TmBlock::Interp(interp) => out.push(interp_inline(interp)),
+            TmBlock::Expr(interp) => out.push(interp_inline(interp)),
             TmBlock::Hole(hole) => out.push(hole_inline(hole)),
-            TmBlock::TypeSeat(seat) => out.push(type_seat_inline(seat)),
+            TmBlock::TypeSlot(seat) => out.push(type_seat_inline(seat)),
             TmBlock::Section(sec) => out.extend(inlines_to_pandoc(cx, &sec.title)),
             TmBlock::List(list) => {
                 for item in &list.items {
@@ -492,9 +492,9 @@ fn inlines_to_pandoc(cx: &PandocCtx, inlines: &[TmInline]) -> Vec<Inline> {
             TmInline::SoftBreak(_) => out.push(Inline::SoftBreak),
             TmInline::LineBreak(_) => out.push(Inline::LineBreak),
             TmInline::Element(el) => out.extend(element_to_inlines(cx, el.as_view())),
-            TmInline::Interp(interp) => out.push(interp_inline(interp)),
+            TmInline::Expr(interp) => out.push(interp_inline(interp)),
             TmInline::Hole(hole) => out.push(hole_inline(hole)),
-            TmInline::TypeSeat(seat) => out.push(type_seat_inline(seat)),
+            TmInline::TypeSlot(seat) => out.push(type_seat_inline(seat)),
         }
     }
     out
@@ -589,7 +589,7 @@ fn element_body_blocks(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Block> {
 #[deny(clippy::wildcard_enum_match_arm)]
 fn body_blocks(cx: &PandocCtx, body: BodyView<'_>) -> Vec<Block> {
     let mut blocks = element_content_to_blocks(cx, body.content.unwrap_or(&[]));
-    if let Some(Group(entries)) = body.data.value.as_ref() {
+    if let Some(MetaGroup(entries)) = body.data.meta.as_ref() {
         for entry in entries {
             match entry {
                 Entry::Element(child) => blocks.extend(element_to_blocks(cx, child.as_view())),
@@ -614,9 +614,9 @@ fn blocks_plain_text(blocks: &[TmBlock]) -> String {
         match block {
             TmBlock::Paragraph(p) => out.push_str(&plain_text(&p.content)),
             TmBlock::Element(el) => out.push_str(&blocks_plain_text(content_of(el.as_view()))),
-            TmBlock::Interp(_) => {}
+            TmBlock::Expr(_) => {}
             TmBlock::Hole(hole) => out.push_str(&tomet_printer::hole_to_tm(hole)),
-            TmBlock::TypeSeat(seat) => out.push_str(&seat.to_string()),
+            TmBlock::TypeSlot(seat) => out.push_str(&seat.to_string()),
             TmBlock::Section(sec) => out.push_str(&plain_text(&sec.title)),
             TmBlock::List(list) => {
                 for item in &list.items {
@@ -642,9 +642,9 @@ fn plain_text(inlines: &[TmInline]) -> String {
             }
             TmInline::LineBreak(_) => out.push('\n'),
             TmInline::Element(el) => out.push_str(&blocks_plain_text(content_of(el.as_view()))),
-            TmInline::Interp(_) => {}
+            TmInline::Expr(_) => {}
             TmInline::Hole(hole) => out.push_str(&tomet_printer::hole_to_tm(hole)),
-            TmInline::TypeSeat(seat) => out.push_str(&seat.to_string()),
+            TmInline::TypeSlot(seat) => out.push_str(&seat.to_string()),
         }
     }
     out
@@ -659,11 +659,11 @@ fn hole_inline(hole: &tomet_ast::Hole) -> Inline {
 }
 
 /// A type seat shown as it was written, as a hole is.
-fn type_seat_inline(seat: &tomet_ast::TypeSeat) -> Inline {
+fn type_seat_inline(seat: &tomet_ast::TypeSlot) -> Inline {
     Inline::Code(Attr::empty(), seat.to_string())
 }
 
-fn interp_inline(interp: &Interpolation) -> Inline {
+fn interp_inline(interp: &Expression) -> Inline {
     Inline::Code(Attr::empty(), interp.to_string())
 }
 
@@ -825,7 +825,7 @@ fn attr_of(el: ElementView<'_>, classes: &[&str]) -> Attr {
 
 fn section_attr(sec: &tomet_ast::Section) -> Attr {
     let args = sec.data.args.as_ref();
-    let value = sec.data.value.as_ref().map(|v| v.as_data());
+    let value = sec.data.meta.as_ref().map(|v| v.as_data());
     attr_from(
         sec.id.as_ref(),
         flatten_data(args, value.as_ref()).into_pairs(),
@@ -838,7 +838,7 @@ fn section_attr(sec: &tomet_ast::Section) -> Attr {
 /// For the builtins whose args the mapping already consumed into a
 /// dedicated field: a heading's level, a link's or image's target.
 fn attr_from_value(el: ElementView<'_>, classes: &[&str]) -> Attr {
-    let value = el.data.value.as_ref().map(|v| v.as_data());
+    let value = el.data.meta.as_ref().map(|v| v.as_data());
     attr_from(
         el.id,
         flatten_data(None, value.as_ref()).into_pairs(),
@@ -868,16 +868,16 @@ fn code_attr(el: ElementView<'_>) -> Attr {
 mod tests {
     use super::*;
     use crate::ast::TableParts;
-    use tomet_ast_parser::parse_file;
+    use tomet_ast_parser::parse_document;
     use tomet_semantics::EXACT_DATA_KEY;
 
     fn convert(src: &str) -> Vec<Block> {
-        let doc = parse_file(src).unwrap();
+        let doc = parse_document(src).unwrap();
         to_pandoc(&doc, &carried(&doc)).blocks
     }
 
     /// What a document read with no vault has in scope: the vocabularies tomet carries.
-    fn carried(doc: &File) -> Bindings {
+    fn carried(doc: &Document) -> Bindings {
         tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
     }
 
@@ -982,7 +982,7 @@ mod tests {
 
     #[test]
     fn the_id_declaration_feeds_the_metadata_id() {
-        let doc = parse_file("::id(doc-1)\n::meta(title: Hello)\n\n本文\n").unwrap();
+        let doc = parse_document("::id(doc-1)\n::meta(title: Hello)\n\n本文\n").unwrap();
         let pandoc = to_pandoc(&doc, &carried(&doc));
         assert_eq!(
             pandoc.meta.get("id"),
@@ -993,7 +993,8 @@ mod tests {
 
     #[test]
     fn meta_feeds_the_document_metadata_map() {
-        let doc = parse_file("::meta(title: Hello, draft: true, tags: (a, b))\n\n本文\n").unwrap();
+        let doc =
+            parse_document("::meta(title: Hello, draft: true, tags: (a, b))\n\n本文\n").unwrap();
         let pandoc = to_pandoc(&doc, &carried(&doc));
         assert_eq!(
             pandoc.meta.get("title"),
@@ -1012,7 +1013,7 @@ mod tests {
 
         // a sequence `(a, b)` converts to a meta list
         let doc_call =
-            parse_file("::meta(title: Hello, draft: true, tags: (a, b))\n\n本文\n").unwrap();
+            parse_document("::meta(title: Hello, draft: true, tags: (a, b))\n\n本文\n").unwrap();
         let pandoc_call = to_pandoc(&doc_call, &carried(&doc_call));
         assert_eq!(
             pandoc_call.meta.get("tags"),
@@ -1027,7 +1028,7 @@ mod tests {
     fn a_meta_number_becomes_a_string() {
         // Pandoc metadata has no numeric type. Recorded rather than
         // hidden: this is the one lossy edge of the meta mapping.
-        let doc = parse_file("::meta(year: 2026)\n").unwrap();
+        let doc = parse_document("::meta(year: 2026)\n").unwrap();
         assert_eq!(
             to_pandoc(&doc, &carried(&doc)).meta.get("year"),
             Some(&MetaValue::MetaString("2026".into()))
@@ -1211,7 +1212,7 @@ mod tests {
 
     #[test]
     fn the_whole_document_serializes_to_pandoc_json() {
-        let doc = parse_file("#[ T ]\n\n本文です。\n").unwrap();
+        let doc = parse_document("#[ T ]\n\n本文です。\n").unwrap();
         let json = serde_json::to_string(&to_pandoc(&doc, &carried(&doc))).unwrap();
         assert!(json.starts_with(r#"{"pandoc-api-version":[1,23,1],"meta":{},"blocks":["#));
     }

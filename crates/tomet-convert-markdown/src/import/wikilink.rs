@@ -2,12 +2,12 @@
 //! links and bare `http(s)://`/`mailto:` URLs (pulldown-cmark doesn't
 //! parse either as its own event).
 
-use tomet_ast::{Block, Element, File, Inline, List, Name, Text, Tuple, Value};
+use tomet_ast::{Block, Document, Element, Inline, List, Name, Text, Tuple, Value};
 use tomet_scalar::Scalar;
 use tomet_span::Span;
 use tomet_tree::element_new;
 
-pub(super) fn post_process_document_wikilinks(doc: &mut File) {
+pub(super) fn post_process_document_wikilinks(doc: &mut Document) {
     for block in &mut doc.body {
         post_process_block_wikilinks(block);
     }
@@ -29,7 +29,7 @@ fn post_process_block_wikilinks(block: &mut Block) {
             }
         }
         Block::List(list) => post_process_list_wikilinks(list),
-        Block::Interp(_) | Block::Hole(_) | Block::TypeSeat(_) => {}
+        Block::Expr(_) | Block::Hole(_) | Block::TypeSlot(_) => {}
     }
 }
 
@@ -74,8 +74,8 @@ fn post_process_inlines_wikilinks(inlines: Vec<Inline>) -> Vec<Inline> {
             other @ (Inline::SoftBreak(_)
             | Inline::LineBreak(_)
             | Inline::Raw(_)
-            | Inline::Interp(_)
-            | Inline::TypeSeat(_)) => {
+            | Inline::Expr(_)
+            | Inline::TypeSlot(_)) => {
                 new_inlines.push(other);
             }
             Inline::Hole(_) => {}

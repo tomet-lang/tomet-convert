@@ -856,6 +856,6 @@ fn a_comment_survives_a_round_trip_through_markdown() {
 }
 
 /// What a document read with no vault has in scope: the vocabularies tomet carries.
-fn carried(doc: &tomet_ast::File) -> tomet_semantics::Bindings {
+fn carried(doc: &tomet_ast::Document) -> tomet_semantics::Bindings {
     tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
 }

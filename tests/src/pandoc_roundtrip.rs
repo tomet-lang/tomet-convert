@@ -11,13 +11,13 @@ use tomet_convert_tests::parseable_corpus;
 #[test]
 fn the_printer_writes_clean_text_for_a_pandoc_round_trip() {
     for (rel, src) in parseable_corpus() {
-        let doc = tomet_ast_parser::parse_file(&src)
+        let doc = tomet_ast_parser::parse_document(&src)
             .unwrap_or_else(|e| panic!("{} failed to parse: {e}", rel.display()));
         let back = tomet_convert_pandoc::from_pandoc(&tomet_convert_pandoc::to_pandoc(
             &doc,
             &tomet_convert_tests::carried(&doc),
         ));
-        let printed = tomet_printer::document_to_tm(&back);
+        let printed = tomet_printer::document_to_tmt(&back);
         assert_eq!(
             tomet_formatter::format_source(&printed),
             printed,

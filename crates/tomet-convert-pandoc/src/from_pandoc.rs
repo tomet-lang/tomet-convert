@@ -1,4 +1,4 @@
-//! Pandoc's AST -> `tomet_ast::File`.
+//! Pandoc's AST -> `tomet_ast::Document`.
 //!
 //! The inverse of [`crate::to_pandoc`], and deliberately not a perfect
 //! one. All three losses below are pinned by `tomet-tests`'
@@ -33,14 +33,15 @@
 //!   `Attr` is where data goes. Only the elements move.
 
 use tomet_ast::{
-    Block as TmBlock, Declaration, Element, File, Group, Id, Inline as TmInline, LineBreak, List,
-    Name, Paragraph, Placement, RawText, Section, SoftBreak, Text, Tuple, TupleEntry, Value,
+    Attribute, Block as TmBlock, Document, Element, Id, Inline as TmInline, LineBreak, List,
+    MetaGroup, Name, Paragraph, Placement, RawText, Section, SoftBreak, Text, Tuple, TupleEntry,
+    Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{EXACT_DATA_KEY, comment_element};
 use tomet_span::Span;
 
-use tomet_tree::{ElementExt, declaration_new, element_new, list, list_item};
+use tomet_tree::{ElementExt, attribute_new, element_new, list, list_item};
 
 use crate::ast::{Attr, Block, Inline, MetaValue, PandocDoc, Row, TableParts};
 
@@ -49,7 +50,7 @@ use crate::ast::{Attr, Block, Inline, MetaValue, PandocDoc, Row, TableParts};
 const CLASS_PREFIX: &str = "tomet-";
 
 /// Converts a Pandoc document to a Tomet document.
-pub fn from_pandoc(doc: &PandocDoc) -> File {
+pub fn from_pandoc(doc: &PandocDoc) -> Document {
     let mut header = Vec::new();
     let mut blocks = Vec::new();
     // Pandoc's `id` is the identity of the document: the declaration `::id(...)`, not a field of `::meta`.
@@ -61,7 +62,7 @@ pub fn from_pandoc(doc: &PandocDoc) -> File {
             .map(|text| text.into_owned())
     });
     if let Some(id) = id {
-        let mut id_declaration = declaration_new("id");
+        let mut id_declaration = attribute_new("id");
         id_declaration.data.args = Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(id))]));
         header.push(id_declaration);
     }
@@ -73,7 +74,7 @@ pub fn from_pandoc(doc: &PandocDoc) -> File {
             blocks.push(b);
         }
     }
-    File::new(header, structure_sections(blocks), Span::dummy())
+    Document::new(header, structure_sections(blocks), Span::dummy())
 }
 
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -101,9 +102,9 @@ fn structure_sections(blocks: Vec<TmBlock>) -> Vec<TmBlock> {
             other @ (TmBlock::Paragraph(_)
             | TmBlock::Element(_)
             | TmBlock::List(_)
-            | TmBlock::Interp(_)
+            | TmBlock::Expr(_)
             | TmBlock::Hole(_)
-            | TmBlock::TypeSeat(_)) => {
+            | TmBlock::TypeSlot(_)) => {
                 if let Some(top) = stack.last_mut() {
                     top.blocks.push(other);
                 } else {
@@ -125,11 +126,11 @@ fn structure_sections(blocks: Vec<TmBlock>) -> Vec<TmBlock> {
 }
 
 /// Rebuilds `::meta(...)` from Pandoc's metadata map.
-fn meta_declaration(meta: &crate::ast::Meta) -> Declaration {
+fn meta_declaration(meta: &crate::ast::Meta) -> Attribute {
     let entries = meta
         .iter()
         .map(|(k, v)| (k.clone(), meta_value_to_value(v)));
-    let mut declaration = declaration_new("meta");
+    let mut declaration = attribute_new("meta");
     declaration.data.args = Some(Tuple::from_named(entries));
     declaration
 }
@@ -172,7 +173,7 @@ fn block_from_pandoc(block: &Block) -> Option<TmBlock> {
             let mut sec = Section::new(*level as usize, title, Span::dummy());
             let (args, value) = extract_data_from_attr(attr);
             sec.data.args = args;
-            sec.data.value = value;
+            sec.data.meta = value;
             sec.id = id_from_attr(attr);
             Some(TmBlock::Section(sec))
         }
@@ -571,7 +572,7 @@ fn inlines_to_text_tm(inlines: &[TmInline]) -> String {
                     out.push_str(&blocks_to_text_tm(content));
                 }
             }
-            TmInline::Interp(_) | TmInline::Hole(_) | TmInline::TypeSeat(_) => {}
+            TmInline::Expr(_) | TmInline::Hole(_) | TmInline::TypeSlot(_) => {}
         }
     }
     out
@@ -595,7 +596,7 @@ fn blocks_to_text_tm(blocks: &[TmBlock]) -> String {
                     out.push_str(&blocks_to_text_tm(&item.content));
                 }
             }
-            TmBlock::Interp(_) | TmBlock::Hole(_) | TmBlock::TypeSeat(_) => {}
+            TmBlock::Expr(_) | TmBlock::Hole(_) | TmBlock::TypeSlot(_) => {}
         }
     }
     out
@@ -619,7 +620,7 @@ fn class_name(attr: &Attr) -> Option<String> {
 ///
 /// When [`EXACT_DATA_KEY`] is present it wins outright: it is the whole
 /// of the original `(args)` and `{value}`, so both groups come back
-fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<Group>) {
+fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<MetaGroup>) {
     let exact = attr
         .2
         .iter()
@@ -631,7 +632,7 @@ fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<Group>) {
             _ => None,
         });
         let value = obj.get("value").and_then(|v| match json_to_value(v) {
-            Value::Tuple(t) => Some(Group::from_map(t)),
+            Value::Tuple(t) => Some(MetaGroup::from_map(t)),
             _ => None,
         });
         return (args, value);
@@ -645,7 +646,7 @@ fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<Group>) {
         entries.push((k.clone(), Value::Scalar(Scalar::Text(v.clone()))));
     }
     let value = if !entries.is_empty() {
-        Some(Group::from_map(Tuple::from_named(entries)))
+        Some(MetaGroup::from_map(Tuple::from_named(entries)))
     } else {
         None
     };
@@ -659,7 +660,7 @@ fn named_element(name: &str, attr: &Attr) -> Element {
     let mut el = element_new(parse_name(name));
     let (args, value) = extract_data_from_attr(attr);
     el.data.args = args;
-    el.data.value = value;
+    el.data.meta = value;
     el.id = id_from_attr(attr);
     el
 }
@@ -725,11 +726,11 @@ fn assert_json_round_trip(v: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tomet_ast_parser::parse_file;
-    use tomet_printer::document_to_tm;
+    use tomet_ast_parser::parse_document;
+    use tomet_printer::document_to_tmt;
 
     /// [`crate::to_pandoc`] with what a vault-less caller binds: the vocabularies tomet carries.
-    fn to_pandoc(doc: &tomet_ast::File) -> crate::PandocDoc {
+    fn to_pandoc(doc: &tomet_ast::Document) -> crate::PandocDoc {
         crate::to_pandoc(
             doc,
             &tomet_semantics::LoadedVocabularies::default().bindings_for(doc),
@@ -738,13 +739,13 @@ mod tests {
 
     /// Tomet source -> Pandoc -> Tomet source.
     fn round_trip(src: &str) -> String {
-        let doc = parse_file(src).unwrap();
-        document_to_tm(&from_pandoc(&to_pandoc(&doc)))
+        let doc = parse_document(src).unwrap();
+        document_to_tmt(&from_pandoc(&to_pandoc(&doc)))
     }
 
     #[test]
     fn a_comment_is_a_raw_html_block_and_comes_back() {
-        let pandoc = to_pandoc(&parse_file("@comment[ a block comment ]\n").unwrap());
+        let pandoc = to_pandoc(&parse_document("@comment[ a block comment ]\n").unwrap());
         assert_eq!(
             pandoc.blocks,
             vec![Block::RawBlock(
@@ -760,7 +761,7 @@ mod tests {
 
     #[test]
     fn an_inline_comment_is_a_raw_html_inline_and_comes_back() {
-        let pandoc = to_pandoc(&parse_file("before @comment[ inline ] after\n").unwrap());
+        let pandoc = to_pandoc(&parse_document("before @comment[ inline ] after\n").unwrap());
         let [Block::Para(inlines)] = &pandoc.blocks[..] else {
             panic!("expected one paragraph, got {:?}", pandoc.blocks);
         };
@@ -822,7 +823,7 @@ mod tests {
     #[test]
     fn prose_and_headings_survive_a_round_trip() {
         let back = from_pandoc(&to_pandoc(
-            &parse_file("=[ Title ]\n\n本文です。\n").unwrap(),
+            &parse_document("=[ Title ]\n\n本文です。\n").unwrap(),
         ));
         let TmBlock::Section(sec) = &back.body[0] else {
             panic!("expected a section, got {:?}", back.body[0]);
@@ -836,7 +837,9 @@ mod tests {
     fn emphasis_survives_a_round_trip() {
         // Structure, not spelling: the printer re-emits an `em` element
         // as `@em[a]` rather than the `*a*` sugar it was written with.
-        let back = from_pandoc(&to_pandoc(&parse_file("*a* と **b** です。\n").unwrap()));
+        let back = from_pandoc(&to_pandoc(
+            &parse_document("*a* と **b** です。\n").unwrap(),
+        ));
         let TmBlock::Paragraph(p) = &back.body[0] else {
             panic!("expected a paragraph");
         };
@@ -885,7 +888,7 @@ mod tests {
     fn the_exact_copy_restores_both_groups() {
         // Without `tomet-data` the two groups cannot be told apart on the
         // way back; with it, they come back exactly as written.
-        let doc = parse_file("@deck.card(url: \"x\"){ id: c1, m: (k: v) }\n").unwrap();
+        let doc = parse_document("@deck.card(url: \"x\"){ id: c1, m: (k: v) }\n").unwrap();
         let back = from_pandoc(&to_pandoc(&doc));
         let TmBlock::Element(el) = &back.body[0] else {
             panic!("expected an element, got {:?}", back.body[0]);
@@ -897,7 +900,7 @@ mod tests {
                 Value::Scalar(Scalar::Text("x".to_string()))
             )]))
         );
-        let value = el.data.value.as_ref().map(|v| v.as_data()).unwrap();
+        let value = el.data.meta.as_ref().map(|v| v.as_data()).unwrap();
         assert_eq!(
             value,
             Tuple::from_named([
@@ -920,14 +923,14 @@ mod tests {
     fn without_the_exact_copy_the_data_lands_in_the_value_group() {
         // The documented asymmetry: a flat `(args)` needs no exact copy,
         // so nothing records that it was `(args)` rather than `{value}`.
-        let doc = parse_file("@deck.card(a: 1)\n").unwrap();
+        let doc = parse_document("@deck.card(a: 1)\n").unwrap();
         let back = from_pandoc(&to_pandoc(&doc));
         let TmBlock::Element(el) = &back.body[0] else {
             panic!("expected an element");
         };
         assert_eq!(el.data.args, None);
         assert_eq!(
-            el.data.value.as_ref().map(|v| v.as_data()),
+            el.data.meta.as_ref().map(|v| v.as_data()),
             Some(Tuple::from_named([(
                 "a".to_string(),
                 Value::Scalar(Scalar::Text("1".to_string()))
@@ -937,7 +940,7 @@ mod tests {
 
     #[test]
     fn meta_survives_a_round_trip() {
-        let doc = parse_file("::meta(title: Hello, draft: true)\n\n本文\n").unwrap();
+        let doc = parse_document("::meta(title: Hello, draft: true)\n\n本文\n").unwrap();
         let back = from_pandoc(&to_pandoc(&doc));
         let declaration = &back.header[0];
         assert!(declaration.name.is_bare_named("meta"));
@@ -955,14 +958,14 @@ mod tests {
 
     #[test]
     fn the_id_declaration_survives_a_round_trip() {
-        let doc = parse_file("::id(doc-1)\n::meta(title: Hello)\n\n本文\n").unwrap();
+        let doc = parse_document("::id(doc-1)\n::meta(title: Hello)\n\n本文\n").unwrap();
         let back = from_pandoc(&to_pandoc(&doc));
         assert_eq!(
-            tomet_declaration::document_id(&back).as_deref(),
+            tomet_attribute::document_id(&back).as_deref(),
             Some("doc-1")
         );
         assert!(
-            tomet_declaration::document_meta(&back)
+            tomet_attribute::document_meta(&back)
                 .and_then(|meta| match meta {
                     Value::Tuple(entries) => Some(entries.named().all(|(key, _)| key != "id")),
                     _ => None,
@@ -982,7 +985,7 @@ mod tests {
 
     #[test]
     fn a_block_inside_content_comes_back_block_placed() {
-        let doc = parse_file("@deck.list[\n  @deck.item(1)[ one ]\n]\n").unwrap();
+        let doc = parse_document("@deck.list[\n  @deck.item(1)[ one ]\n]\n").unwrap();
         let back = from_pandoc(&to_pandoc(&doc));
         let TmBlock::Element(outer) = &back.body[0] else {
             panic!("expected an element");

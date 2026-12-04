@@ -20,8 +20,8 @@ pub(crate) use text::{
 use crate::block::push_span_attrs;
 use crate::util::{escape_attr, escape_html, id_attr, push_data_attrs, push_value_data_attrs};
 use crate::{CustomElementCtx, RenderCtx};
-use tomet_ast::{BodyView, ElementView, Entry, Group, Interpolation};
-use tomet_semantics::{comment_text, element_args_view_in, extract_tags, is_directive};
+use tomet_ast::{BodyView, ElementView, Entry, Expression, MetaGroup};
+use tomet_semantics::{comment_text, element_args_view_in, extract_tags, is_attribute};
 use tomet_tree::ValueExt;
 
 pub(crate) fn render_element(cx: &RenderCtx, el: ElementView<'_>, out: &mut String, inline: bool) {
@@ -29,8 +29,8 @@ pub(crate) fn render_element(cx: &RenderCtx, el: ElementView<'_>, out: &mut Stri
     // its vocabulary's own namespace.
     let kind = cx.bindings.classify_lenient(el.name);
     match kind.as_str() {
-        // Directives -- see `tomet_semantics::is_directive`.
-        _ if is_directive(&kind) => {}
+        // Attributes -- see `tomet_semantics::is_attribute`.
+        _ if is_attribute(&kind) => {}
         "ftn" => {
             if (inline || el.placement == tomet_ast::Placement::Inline)
                 && let Some((idx, backlink)) = cx.footnotes.get_ref(&el.span)
@@ -235,7 +235,7 @@ fn render_generic(cx: &RenderCtx, kind: &str, body: BodyView<'_>, out: &mut Stri
     if let Some(content) = body.content {
         crate::block::render_content_blocks(cx, content, out);
     }
-    if let Some(value) = &body.data.value {
+    if let Some(value) = &body.data.meta {
         render_element_value(cx, value, out);
     }
     out.push_str(&format!("</{tag}>"));
@@ -245,11 +245,11 @@ fn render_generic(cx: &RenderCtx, kind: &str, body: BodyView<'_>, out: &mut Stri
 }
 
 #[deny(clippy::wildcard_enum_match_arm)]
-fn render_element_value(cx: &RenderCtx, value: &Group, out: &mut String) {
+fn render_element_value(cx: &RenderCtx, value: &MetaGroup, out: &mut String) {
     match value {
         // Only the elements. A group's *pairs* are data and left the body
         // for `data-*` beside `(args)`; see `push_value_data_attrs`.
-        Group(entries) => {
+        MetaGroup(entries) => {
             let mut inner = String::new();
             for entry in entries {
                 match entry {
@@ -283,6 +283,6 @@ fn render_element_value(cx: &RenderCtx, value: &Group, out: &mut String) {
 /// macros would expand in neither. No wrapper element is emitted for
 /// the plain text: a `<span class="tm-interp">` would carry no style
 /// and mark a distinction that does not survive to here.
-pub(crate) fn render_interp(interp: &Interpolation, out: &mut String) {
+pub(crate) fn render_interp(interp: &Expression, out: &mut String) {
     out.push_str(&escape_html(&interp.to_string()));
 }

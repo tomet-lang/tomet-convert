@@ -161,11 +161,11 @@ pub(crate) struct ExportSettings<'a> {
 ///   - Otherwise, if exactly one format is exported, output goes to stdout (`None`).
 ///   - If multiple formats are exported without declared paths, each is written to `{stem}.{ext}`.
 pub(crate) fn document_export_destinations(
-    doc: &tomet_ast::File,
+    doc: &tomet_ast::Document,
     file_path: &Path,
     settings: &ExportSettings<'_>,
 ) -> Vec<(ExportType, Result<Option<PathBuf>, String>)> {
-    if tomet_declaration::is_blueprint(doc) {
+    if tomet_attribute::is_blueprint(doc) {
         return Vec::new();
     }
 
@@ -400,7 +400,7 @@ fn export_one(settings: &ExportSettings, file_path: &Path) -> anyhow::Result<One
 
     // Blueprints are templates for instantiated documents (their `::export` path may contain
     // unexpanded template variables like `$(var.version)`), not concrete export targets.
-    if tomet_declaration::is_blueprint(&doc) {
+    if tomet_attribute::is_blueprint(&doc) {
         return match settings.scope {
             ExportScope::SingleFile { .. } => Err(anyhow::anyhow!(
                 "cannot export a blueprint document: {}",

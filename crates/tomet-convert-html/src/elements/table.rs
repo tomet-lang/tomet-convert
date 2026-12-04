@@ -31,7 +31,7 @@ pub(crate) fn render_table_element(cx: &RenderCtx, el: ElementView<'_>, out: &mu
         })
         .unwrap_or(true);
 
-    let attrs = el.data.value.as_ref().map(|v| v.as_data());
+    let attrs = el.data.meta.as_ref().map(|v| v.as_data());
     let (class, data) = split_attrs(attrs.as_ref());
     let id = id_attr(el.id);
     let class = class.or_else(|| Some("tm-element tm-table".to_string()));

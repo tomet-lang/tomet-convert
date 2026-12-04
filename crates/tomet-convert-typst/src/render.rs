@@ -3,11 +3,13 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use tomet_ast::{Block, ElementView, File, Inline, Interpolation, List, Placement, Section, Value};
+use tomet_ast::{
+    Block, Document, ElementView, Expression, Inline, List, Placement, Section, Value,
+};
 use tomet_scalar::Scalar;
 use tomet_semantics::{
     Bindings, ElementKind, FootnoteRegistry, TargetScheme, comment_text, element_args_view,
-    extract_tags, heading_level, is_directive, link_target, parse_table_rows, path_target,
+    extract_tags, heading_level, is_attribute, link_target, parse_table_rows, path_target,
     target_scheme,
 };
 use tomet_tree::ValueExt;
@@ -25,7 +27,7 @@ pub(crate) struct TypstCtx<'a> {
 /// what its name resolves to there, so an aliased `@ng.node` is written as the `node-graph.node`
 /// it is. Whoever loaded the document builds them (a vault's `bindings`); a caller with no vault
 /// binds the vocabularies tomet carries (`LoadedVocabularies::default().bindings_for(doc)`).
-pub fn to_typst(doc: &File, bindings: &Bindings) -> String {
+pub fn to_typst(doc: &Document, bindings: &Bindings) -> String {
     let footnotes = FootnoteRegistry::from_file(doc);
     let cx = TypstCtx {
         footnotes: &footnotes,
@@ -79,7 +81,7 @@ fn render_block(cx: &TypstCtx, block: &Block, out: &mut String) {
         }
         Block::Section(sec) => render_section(cx, sec, out),
         Block::List(list) => render_list(cx, list, out),
-        Block::Interp(interp) => {
+        Block::Expr(interp) => {
             out.push_str(&render_interp(interp));
             out.push_str("\n\n");
         }
@@ -88,7 +90,7 @@ fn render_block(cx: &TypstCtx, block: &Block, out: &mut String) {
             out.push_str(&escape_text(&tomet_printer::hole_to_tm(hole)));
             out.push_str("\n\n");
         }
-        Block::TypeSeat(seat) => {
+        Block::TypeSlot(seat) => {
             out.push_str(&escape_text(&seat.to_string()));
             out.push_str("\n\n");
         }
@@ -172,9 +174,9 @@ fn inline_to_typst(cx: &TypstCtx, inlines: &[Inline]) -> String {
             }
             Inline::LineBreak(_) => out.push_str("\\\n"),
             Inline::Element(el) => out.push_str(&element_to_typst(cx, el.as_view(), true)),
-            Inline::Interp(interp) => out.push_str(&render_interp(interp)),
+            Inline::Expr(interp) => out.push_str(&render_interp(interp)),
             Inline::Hole(hole) => out.push_str(&escape_text(&tomet_printer::hole_to_tm(hole))),
-            Inline::TypeSeat(seat) => out.push_str(&escape_text(&seat.to_string())),
+            Inline::TypeSlot(seat) => out.push_str(&escape_text(&seat.to_string())),
         }
     }
     out
@@ -183,8 +185,8 @@ fn inline_to_typst(cx: &TypstCtx, inlines: &[Inline]) -> String {
 fn element_to_typst(cx: &TypstCtx, el: ElementView<'_>, inline: bool) -> String {
     let kind = cx.bindings.classify_lenient(el.name);
     match kind.as_str() {
-        // Directives -- see `tomet_semantics::is_directive`.
-        _ if is_directive(&kind) => String::new(),
+        // Attributes -- see `tomet_semantics::is_attribute`.
+        _ if is_attribute(&kind) => String::new(),
         // Block-position only, mirroring `tomet-convert-markdown`'s
         // heading handling -- a nested/inline `@heading(...)`
         // (`inline == true`) falls through to the generic fallback
@@ -592,7 +594,7 @@ fn render_embed(el: ElementView<'_>, kind: &ElementKind) -> String {
 /// span so Typst's own `$`-delimited math mode never tries to parse it --
 /// see the module doc's note on why an interpolation is kept inert here
 /// rather than evaluated.
-fn render_interp(interp: &Interpolation) -> String {
+fn render_interp(interp: &Expression) -> String {
     format!("`{interp}`")
 }
 
@@ -660,9 +662,9 @@ fn inlines_to_plain(inlines: &[Inline]) -> String {
                     s.push_str(&blocks_to_plain(content));
                 }
             }
-            Inline::Interp(_) => {}
+            Inline::Expr(_) => {}
             Inline::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Inline::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Inline::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s
@@ -686,9 +688,9 @@ fn blocks_to_plain(blocks: &[Block]) -> String {
                     s.push_str(&blocks_to_plain(&item.content));
                 }
             }
-            Block::Interp(_) => {}
+            Block::Expr(_) => {}
             Block::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Block::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Block::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s

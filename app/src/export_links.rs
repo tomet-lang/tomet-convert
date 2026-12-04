@@ -12,7 +12,7 @@
 
 use std::borrow::Cow;
 
-use tomet_ast::File;
+use tomet_ast::Document;
 use tomet_tree::for_each_element_mut;
 
 use tomet_semantics::{directory, link_target_of, relative_to, set_target};
@@ -73,8 +73,11 @@ pub enum ExportTarget<S> {
 ///
 /// Targets pointing inside the document via the empty-path form `tmt:#id`, `id:` and `ref:`
 /// targets, `file:`, `https:` and plain relative paths (`./`, `../`) are not touched.
-pub fn rewrite_export_links<F, S>(doc: &mut File, current_dest: ExportDestination<'_>, lookup: F)
-where
+pub fn rewrite_export_links<F, S>(
+    doc: &mut Document,
+    current_dest: ExportDestination<'_>,
+    lookup: F,
+) where
     F: Fn(&str) -> Option<ExportTarget<S>>,
     S: AsRef<str>,
 {
@@ -141,7 +144,7 @@ where
 mod tests {
     use super::*;
 
-    fn extract_targets(file: &File) -> Vec<String> {
+    fn extract_targets(file: &Document) -> Vec<String> {
         let mut targets = Vec::new();
         let mut copy = file.clone();
         for_each_element_mut(&mut copy, |el| {
@@ -155,7 +158,7 @@ mod tests {
     #[test]
     fn tmt_path_with_and_without_anchor() {
         let src = "@link(tmt:locales/ja/readme.tmt)\n\n@link(tmt:locales/ja/readme.tmt#intro)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -172,7 +175,7 @@ mod tests {
     fn destinations_same_directory_subdirectory_and_parent_directory() {
         // 1. Same directory
         let src_same = "@link(tmt:locales/ja/readme.tmt)\n";
-        let mut doc_same = tomet_ast_parser::parse_file(src_same).unwrap();
+        let mut doc_same = tomet_ast_parser::parse_document(src_same).unwrap();
         rewrite_export_links(
             &mut doc_same,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -182,7 +185,7 @@ mod tests {
 
         // 2. Subdirectory
         let src_sub = "@link(tmt:docs/sub/guide.tmt)\n";
-        let mut doc_sub = tomet_ast_parser::parse_file(src_sub).unwrap();
+        let mut doc_sub = tomet_ast_parser::parse_document(src_sub).unwrap();
         rewrite_export_links(
             &mut doc_sub,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -192,7 +195,7 @@ mod tests {
 
         // 3. Parent directory
         let src_parent = "@link(tmt:readme.tmt)\n";
-        let mut doc_parent = tomet_ast_parser::parse_file(src_parent).unwrap();
+        let mut doc_parent = tomet_ast_parser::parse_document(src_parent).unwrap();
         rewrite_export_links(
             &mut doc_parent,
             ExportDestination::InsideVault("out/docs/note.md".into()),
@@ -206,7 +209,7 @@ mod tests {
         // In README.ja.md, a link to the document's own vault path (e.g. from a shared language bar)
         // points to its own output destination relative to its directory: just the file name.
         let src = "@link(tmt:locales/ja/readme.tmt)\n\n@link(tmt:locales/ja/readme.tmt#section)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.ja.md".into()),
@@ -225,7 +228,7 @@ mod tests {
     fn self_link_with_empty_path_anchor_stays_untouched() {
         // The empty-path form `tmt:#id` is a local anchor inside the document and is left untouched.
         let src = "@link(tmt:#local-anchor)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -238,7 +241,7 @@ mod tests {
     fn self_link_unexported_stays_untouched() {
         // If the document is not exported in this format or goes to stdout, the link remains as-is.
         let src = "@link(tmt:locales/ja/readme.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.ja.md".into()),
@@ -250,7 +253,7 @@ mod tests {
     #[test]
     fn lookup_returns_nothing_leaves_source_path_untouched() {
         let src = "@link(tmt:missing/doc.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -270,7 +273,7 @@ mod tests {
 @link(./relative.md)
 @link(../parent.md)
 ";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -298,7 +301,7 @@ mod tests {
 | --- |
 | @link(tmt:locales/ja/readme.tmt) |
 ";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -310,7 +313,7 @@ mod tests {
     #[test]
     fn link_inside_list_item() {
         let src = "- @link(tmt:locales/ja/readme.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -322,7 +325,7 @@ mod tests {
     #[test]
     fn link_inside_heading() {
         let src = "#[ Title with @link(tmt:locales/ja/readme.tmt) ]\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -334,7 +337,7 @@ mod tests {
     #[test]
     fn embed_target_is_rewritten() {
         let src = "@embed(tmt:diagrams/arch.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("out/README.md".into()),
@@ -346,7 +349,7 @@ mod tests {
     #[test]
     fn unexported_target_relative_from_docs_directory() {
         let src = "@link(tmt:tmtroot/docs/why/root.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("docs/quick_start.md".into()),
@@ -363,7 +366,7 @@ mod tests {
     #[test]
     fn unexported_target_relative_from_root() {
         let src = "@link(tmt:tmtroot/docs/why/root.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("README.md".into()),
@@ -380,7 +383,7 @@ mod tests {
     #[test]
     fn unexported_target_relative_from_deeper_directory() {
         let src = "@link(tmt:tmtroot/docs/why/root.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("docs/sub/deep/page.md".into()),
@@ -400,7 +403,7 @@ mod tests {
     #[test]
     fn unexported_target_anchor_kept() {
         let src = "@link(tmt:tmtroot/spec/tome.tmt#syntax)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::InsideVault("docs/quick_start.md".into()),
@@ -418,7 +421,7 @@ mod tests {
     #[test]
     fn unexported_target_with_no_destination_stdout_stays_untouched() {
         let src = "@link(tmt:tmtroot/docs/why/root.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(&mut doc, ExportDestination::Stdout, |path| match path {
             "tmtroot/docs/why/root.tmt" => Some(ExportTarget::Source("tmtroot/docs/why/root.tmt")),
             _ => None,
@@ -429,7 +432,7 @@ mod tests {
     #[test]
     fn unexported_target_with_destination_outside_vault_root_stays_untouched() {
         let src = "@link(tmt:tmtroot/docs/why/root.tmt)\n";
-        let mut doc = tomet_ast_parser::parse_file(src).unwrap();
+        let mut doc = tomet_ast_parser::parse_document(src).unwrap();
         rewrite_export_links(
             &mut doc,
             ExportDestination::OutsideVault("/tmp/dist/quick_start.md".into()),

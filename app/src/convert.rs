@@ -363,7 +363,7 @@ fn to_text(vault: &Vault, src: &str, path: &Path, target: &Target) -> Result<Str
 }
 
 fn html(
-    doc: &tomet_ast::File,
+    doc: &tomet_ast::Document,
     bindings: &tomet_semantics::Bindings,
     path: &Path,
     options: &HtmlOptions,
@@ -406,8 +406,8 @@ fn from_markdown(src: &str, path: &Path) -> Result<String> {
         table_align: config.format.table_align.clone(),
     };
     let doc = tomet_convert_markdown::from_markdown_with_options(src, &import);
-    let tmt = tomet_printer::document_to_tm_with_config(&doc, &config);
-    if let Err(e) = tomet_ast_parser::parse_file(&tmt) {
+    let tmt = tomet_printer::document_to_tmt_with_config(&doc, &config);
+    if let Err(e) = tomet_ast_parser::parse_document(&tmt) {
         return Err(anyhow!(
             "generated .tmt has parse error: {}",
             format_parse_error(path, &tmt, &e)
@@ -420,7 +420,7 @@ fn from_pandoc(json: &str) -> Result<String> {
     let pandoc: tomet_convert_pandoc::PandocDoc = serde_json::from_str(json).map_err(|e| {
         anyhow!("not a Pandoc JSON document ({e}). Produce one with `pandoc -t json <file>`.")
     })?;
-    Ok(tomet_printer::document_to_tm(
+    Ok(tomet_printer::document_to_tmt(
         &tomet_convert_pandoc::from_pandoc(&pandoc),
     ))
 }
@@ -559,7 +559,7 @@ mod tests {
 
         let tmt = text_of(convert_file(&src, &from_md(), &stdout()).unwrap());
         assert!(tmt.contains("=[Hello Convert]"), "{tmt}");
-        assert!(tomet_ast_parser::parse_file(&tmt).is_ok(), "{tmt}");
+        assert!(tomet_ast_parser::parse_document(&tmt).is_ok(), "{tmt}");
     }
 
     #[test]

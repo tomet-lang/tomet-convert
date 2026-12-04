@@ -20,8 +20,8 @@ tomet-convert-typst    = { workspace = true }
 #--- Tomet ---
 tomet-ast         = { workspace = true }
 tomet-ast-parser  = { workspace = true }
+tomet-attribute   = { workspace = true }
 tomet-config      = { workspace = true }
-tomet-declaration = { workspace = true }
 tomet-indexer     = { workspace = true }
 tomet-load        = { workspace = true }
 tomet-load-config = { workspace = true }

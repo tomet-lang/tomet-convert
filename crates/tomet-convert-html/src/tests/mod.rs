@@ -10,10 +10,10 @@ mod raw;
 mod spans;
 
 use super::*;
-use tomet_ast_parser::parse_file;
+use tomet_ast_parser::parse_document;
 
 /// What a document read with no vault has in scope: the vocabularies tomet carries.
-fn carried(doc: &File) -> Bindings {
+fn carried(doc: &Document) -> Bindings {
     tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
 }
 
@@ -26,9 +26,9 @@ const NODE_GRAPH: &str = "::kind(vocabulary)
 ";
 
 /// The names `doc` has in scope in a vault holding [`NODE_GRAPH`].
-fn with_node_graph(doc: &File) -> Bindings {
+fn with_node_graph(doc: &Document) -> Bindings {
     let mut loaded = tomet_semantics::LoadedVocabularies::default();
-    loaded.add("node-graph", &parse_file(NODE_GRAPH).unwrap());
+    loaded.add("node-graph", &parse_document(NODE_GRAPH).unwrap());
     assert!(loaded.errors.is_empty(), "{:?}", loaded.errors);
     loaded.bindings_for(doc)
 }

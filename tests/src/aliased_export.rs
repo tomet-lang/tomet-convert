@@ -39,7 +39,7 @@ fn vault() -> Vault {
 
 /// What `export` makes of the document, for each way it is written.
 fn exported(
-    export: impl Fn(&tomet_ast::File, &tomet_semantics::Bindings) -> String,
+    export: impl Fn(&tomet_ast::Document, &tomet_semantics::Bindings) -> String,
 ) -> Vec<String> {
     let vault = vault();
     WRITTEN

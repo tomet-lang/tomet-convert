@@ -31,7 +31,7 @@ use std::sync::Arc;
 use crate::block::render_block;
 use crate::elements::{HeadingState, render_footnotes};
 use crate::util::{escape_attr, escape_html};
-use tomet_ast::{Block, File};
+use tomet_ast::{Block, Document};
 use tomet_semantics::{Bindings, FootnoteRegistry, TupleView};
 
 const DEFAULT_STYLE: &str = "\
@@ -175,7 +175,7 @@ impl fmt::Debug for CustomElementRenderer {
 /// `node-graph.node` it is. Whoever loaded the document knows its vocabularies and builds them
 /// (a vault's `bindings`); a caller with no vault binds the vocabularies tomet carries
 /// (`LoadedVocabularies::default().bindings_for(doc)`). This crate never builds its own.
-pub fn render_page(doc: &File, bindings: &Bindings, title: &str) -> String {
+pub fn render_page(doc: &Document, bindings: &Bindings, title: &str) -> String {
     render_page_with(doc, bindings, title, &RenderOptions::default())
 }
 
@@ -183,7 +183,7 @@ pub fn render_page(doc: &File, bindings: &Bindings, title: &str) -> String {
 /// `RenderOptions { number_headings: true }` for the "advanced",
 /// sequentially-numbered heading style). `bindings` as in [`render_page`].
 pub fn render_page_with(
-    doc: &File,
+    doc: &Document,
     bindings: &Bindings,
     title: &str,
     options: &RenderOptions,
@@ -224,12 +224,12 @@ pub struct HeadingInfo {
 
 /// Render just the body content, without the surrounding `<html>` shell,
 /// with the plain (unnumbered) heading style. `bindings` as in [`render_page`].
-pub fn render_body(doc: &File, bindings: &Bindings) -> String {
+pub fn render_body(doc: &Document, bindings: &Bindings) -> String {
     render_body_with(doc, bindings, &RenderOptions::default())
 }
 
 /// Render just the body content, applying `options`. `bindings` as in [`render_page`].
-pub fn render_body_with(doc: &File, bindings: &Bindings, options: &RenderOptions) -> String {
+pub fn render_body_with(doc: &Document, bindings: &Bindings, options: &RenderOptions) -> String {
     render_body_with_outline(doc, bindings, options).0
 }
 
@@ -239,7 +239,7 @@ pub fn render_body_with(doc: &File, bindings: &Bindings, options: &RenderOptions
 /// lists every heading the renderer emitted, in document order. `bindings` as in
 /// [`render_page`].
 pub fn render_body_with_outline(
-    doc: &File,
+    doc: &Document,
     bindings: &Bindings,
     options: &RenderOptions,
 ) -> (String, Vec<HeadingInfo>) {

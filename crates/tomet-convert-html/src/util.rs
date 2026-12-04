@@ -24,9 +24,9 @@ pub(crate) fn inlines_to_plain(inlines: &[Inline]) -> String {
                     s.push_str(&blocks_to_plain(content));
                 }
             }
-            Inline::Interp(_) => {}
+            Inline::Expr(_) => {}
             Inline::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Inline::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Inline::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s
@@ -53,9 +53,9 @@ pub(crate) fn blocks_to_plain(blocks: &[Block]) -> String {
                     s.push_str(&blocks_to_plain(&item.content));
                 }
             }
-            Block::Interp(_) => {}
+            Block::Expr(_) => {}
             Block::Hole(hole) => s.push_str(&tomet_printer::hole_to_tm(hole)),
-            Block::TypeSeat(seat) => s.push_str(&seat.to_string()),
+            Block::TypeSlot(seat) => s.push_str(&seat.to_string()),
         }
     }
     s
@@ -130,7 +130,7 @@ pub(crate) fn push_data_attr(out: &mut String, key: &str, value: &str) {
 /// which would be invalid HTML. `(args)` wins because it is the group the
 /// reader wrote closer to the name.
 pub(crate) fn push_value_data_attrs(out: &mut String, held: &Data) {
-    let Some(data) = held.value.as_ref().map(|v| v.as_data()) else {
+    let Some(data) = held.meta.as_ref().map(|v| v.as_data()) else {
         return;
     };
     let taken: Vec<String> = held

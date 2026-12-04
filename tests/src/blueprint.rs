@@ -28,7 +28,7 @@ Reviewed on <$date(default: auto)>.
 
 #[test]
 fn converters_do_not_write_the_blueprint_declaration() {
-    let doc = tomet_ast_parser::parse_file(BLUEPRINT).unwrap();
+    let doc = tomet_ast_parser::parse_document(BLUEPRINT).unwrap();
     let bindings = tomet_convert_tests::carried(&doc);
 
     let html = tomet_convert_html::render_body(&doc, &bindings);

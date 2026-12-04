@@ -70,14 +70,14 @@ pub(crate) fn render_block(
         }
         Block::Section(sec) => render_section(cx, sec, out, state),
         Block::List(list) => render_list(cx, list, out),
-        Block::Interp(interp) => render_interp(interp, out),
+        Block::Expr(interp) => render_interp(interp, out),
         // A hole and a type seat are shown as they were written, in a paragraph of their own.
         Block::Hole(hole) => {
             let para = Paragraph::new(vec![Inline::Hole(hole.clone())], hole.span);
             render_block(cx, &Block::Paragraph(para), out, state)
         }
-        Block::TypeSeat(seat) => {
-            let para = Paragraph::new(vec![Inline::TypeSeat(seat.clone())], seat.span);
+        Block::TypeSlot(seat) => {
+            let para = Paragraph::new(vec![Inline::TypeSlot(seat.clone())], seat.span);
             render_block(cx, &Block::Paragraph(para), out, state)
         }
     }
@@ -85,7 +85,7 @@ pub(crate) fn render_block(
 
 fn render_section(cx: &RenderCtx, sec: &Section, out: &mut String, state: &mut HeadingState) {
     let level = (sec.level as u8).clamp(1, 6);
-    let value_data = sec.data.value.as_ref().map(|v| v.as_data());
+    let value_data = sec.data.meta.as_ref().map(|v| v.as_data());
     let (class, data) = split_attrs(value_data.as_ref());
     let mut id = id_attr(sec.id.as_ref());
     let text = inlines_to_plain(&sec.title);
@@ -182,7 +182,7 @@ fn render_heading_element(
 ) {
     let level = heading_level(el).unwrap_or(1);
     let content = el.content.unwrap_or(&[]);
-    let value_data = el.data.value.as_ref().map(|v| v.as_data());
+    let value_data = el.data.meta.as_ref().map(|v| v.as_data());
     let (class, data) = split_attrs(value_data.as_ref());
     let mut id = id_attr(el.id);
     let text = crate::util::blocks_to_plain(content);
@@ -238,7 +238,7 @@ fn render_list(cx: &RenderCtx, list: &List, out: &mut String) {
             continue;
         }
 
-        let attrs = item.data.value.as_ref().map(|v| v.as_data());
+        let attrs = item.data.meta.as_ref().map(|v| v.as_data());
         let (class, data) = split_attrs(attrs.as_ref());
         let id = id_attr(item.id.as_ref());
         out.push_str("<li");
@@ -252,7 +252,7 @@ fn render_list(cx: &RenderCtx, list: &List, out: &mut String) {
             }
             if let Some(first_unnamed) = marker.nth_unnamed(0) {
                 match first_unnamed {
-                    Value::Element(_) | Value::Interp(_) => {}
+                    Value::Element(_) | Value::Expr(_) => {}
                     other => out.push_str(&format!(
                         " data-marker=\"{}\"",
                         escape_attr(&other.plain_text())
@@ -265,7 +265,7 @@ fn render_list(cx: &RenderCtx, list: &List, out: &mut String) {
                     Value::Element(el) => {
                         render_element(cx, el.as_view(), out, true);
                     }
-                    Value::Interp(interp) => render_interp(interp, out),
+                    Value::Expr(interp) => render_interp(interp, out),
                     other => {
                         let text = other.plain_text();
                         if !text.is_empty() {
@@ -317,9 +317,9 @@ pub(crate) fn render_inlines(cx: &RenderCtx, inlines: &[Inline], out: &mut Strin
             }
             Inline::LineBreak(_) => out.push_str("<br>"),
             Inline::Element(el) => render_element(cx, el.as_view(), out, true),
-            Inline::Interp(interp) => render_interp(interp, out),
+            Inline::Expr(interp) => render_interp(interp, out),
             Inline::Hole(hole) => out.push_str(&escape_html(&tomet_printer::hole_to_tm(hole))),
-            Inline::TypeSeat(seat) => out.push_str(&escape_html(&seat.to_string())),
+            Inline::TypeSlot(seat) => out.push_str(&escape_html(&seat.to_string())),
         }
     }
 }

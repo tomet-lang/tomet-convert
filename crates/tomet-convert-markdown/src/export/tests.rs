@@ -1,7 +1,7 @@
 use super::*;
 use tomet_ast::{
-    Data, Declaration, Element, File, Group, Name, Paragraph, Placement, RawText, Text, Tuple,
-    Value,
+    Attribute, Data, Document, Element, MetaGroup, Name, Paragraph, Placement, RawText, Text,
+    Tuple, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_span::Span;
@@ -11,8 +11,8 @@ fn wrap_content(inlines: Vec<Inline>) -> Vec<Block> {
     vec![Block::Paragraph(Paragraph::new(inlines, Span::dummy()))]
 }
 
-fn doc_from_blocks(blocks: Vec<Block>) -> File {
-    File {
+fn doc_from_blocks(blocks: Vec<Block>) -> Document {
+    Document {
         header: Vec::new(),
         body: blocks,
         span: Span::dummy(),
@@ -24,7 +24,8 @@ fn a_backtick_span_survives_export_unescaped() {
     // Backtick code spans are parsed as `@raw` elements and exported as
     // CommonMark code spans, while literal backticks in `Inline::Text`
     // are escaped.
-    let doc = tomet_ast_parser::parse_file("地の文に `code` と `spec/` があります。\n").unwrap();
+    let doc =
+        tomet_ast_parser::parse_document("地の文に `code` と `spec/` があります。\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)).trim(),
         "地の文に `code` と `spec/` があります。"
@@ -33,7 +34,7 @@ fn a_backtick_span_survives_export_unescaped() {
 
 #[test]
 fn literal_backticks_in_text_are_escaped() {
-    let doc = tomet_ast_parser::parse_file("escaped \\`code\\` in prose\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("escaped \\`code\\` in prose\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)).trim(),
         "escaped \\`code\\` in prose"
@@ -42,7 +43,7 @@ fn literal_backticks_in_text_are_escaped() {
 
 #[test]
 fn ruby_exports_as_raw_html() {
-    let doc = tomet_ast_parser::parse_file("a @ruby[漢字](rt:\"かんじ\") b\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("a @ruby[漢字](rt:\"かんじ\") b\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)).trim(),
         "a <ruby>漢字<rt>かんじ</rt></ruby> b"
@@ -53,7 +54,7 @@ fn ruby_exports_as_raw_html() {
 fn an_unpaired_backtick_is_still_escaped() {
     // No closing backtick on the line -- not a span, so it stays an
     // escaped literal.
-    let doc = tomet_ast_parser::parse_file("値段は 100` です\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("値段は 100` です\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)).trim(),
         "値段は 100\\` です"
@@ -62,9 +63,10 @@ fn an_unpaired_backtick_is_still_escaped() {
 
 #[test]
 fn a_backtick_span_is_not_escaped_inside_a_table_cell() {
-    let doc =
-        tomet_ast_parser::parse_file("@table()[\n[ Dir ][ Lang ]\n[ `spec/` ][ 日本語 ]\n]{}\n")
-            .unwrap();
+    let doc = tomet_ast_parser::parse_document(
+        "@table()[\n[ Dir ][ Lang ]\n[ `spec/` ][ 日本語 ]\n]{}\n",
+    )
+    .unwrap();
     assert!(
         to_markdown(&doc, &carried(&doc)).contains("| `spec/` |"),
         "got: {}",
@@ -85,7 +87,7 @@ fn directives_have_no_markdown_output() {
         "::use(deck)\n",
         "::meta(type: note)\n",
     ] {
-        let doc = tomet_ast_parser::parse_file(src).unwrap();
+        let doc = tomet_ast_parser::parse_document(src).unwrap();
         assert_eq!(to_markdown(&doc, &carried(&doc)).trim(), "", "for {src:?}");
     }
 }
@@ -95,20 +97,20 @@ fn adjacent_meta_blocks_have_no_visible_output() {
     // A declaration is a block of its own, and one that renders as nothing:
     // several in a row must leave no stray blank line behind in the exported
     // Markdown.
-    fn meta_declaration(tag: &str) -> Declaration {
-        let mut declaration = tomet_tree::declaration_new("meta");
+    fn meta_declaration(tag: &str) -> Attribute {
+        let mut declaration = tomet_tree::attribute_new("meta");
         declaration.data = Data {
             args: Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(
                 tag.to_string(),
             ))])),
-            value: Some(Group::from_map(Tuple::from_named([(
+            meta: Some(MetaGroup::from_map(Tuple::from_named([(
                 "key".to_string(),
                 Value::Scalar(Scalar::Text("value".to_string())),
             )]))),
         };
         declaration
     }
-    let doc = File {
+    let doc = Document {
         header: vec![
             meta_declaration("json"),
             meta_declaration("yaml"),
@@ -131,7 +133,7 @@ fn heading_element(level: i64, content: Vec<Inline>) -> Element {
 
         data: Data {
             args: Some(Tuple::from_unnamed([Value::Scalar(Scalar::Int(level))])),
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_content(content)),
@@ -224,7 +226,7 @@ fn emphasis_and_strong() {
 
                 data: Data {
                     args: None,
-                    value: None,
+                    meta: None,
                 },
 
                 content: Some(wrap_content(vec![Inline::Text(Text::new(
@@ -246,7 +248,7 @@ fn emphasis_and_strong() {
 
                 data: Data {
                     args: None,
-                    value: None,
+                    meta: None,
                 },
 
                 content: Some(wrap_content(vec![Inline::Text(Text::new(
@@ -278,7 +280,7 @@ fn link_round_trips() {
                 "target".to_string(),
                 Value::Scalar(Scalar::Text("https://example.com".to_string())),
             )])),
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_content(vec![Inline::Text(Text::new(
@@ -314,7 +316,7 @@ fn embed_becomes_image() {
                 "target".to_string(),
                 Value::Scalar(Scalar::Text("pic.png".to_string())),
             )])),
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_content(vec![Inline::Text(Text::new(
@@ -347,7 +349,7 @@ fn raw_block_uses_fence_and_lang() {
                 "lang".to_string(),
                 Value::Scalar(Scalar::Text("rust".to_string())),
             )])),
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_content(vec![Inline::Text(Text::new(
@@ -400,7 +402,7 @@ fn raw_export_fence_selection_and_roundtrip() {
     }
 }
 
-fn make_raw_block(code: &str, lang: Option<&str>) -> File {
+fn make_raw_block(code: &str, lang: Option<&str>) -> Document {
     let el = Element {
         name: Name::bare("raw"),
         placement: Placement::Block,
@@ -411,7 +413,7 @@ fn make_raw_block(code: &str, lang: Option<&str>) -> File {
                     Value::Scalar(Scalar::Text(l.to_string())),
                 )])
             }),
-            value: None,
+            meta: None,
         },
         content: Some(wrap_content(vec![Inline::Raw(RawText::new(
             code,
@@ -433,7 +435,7 @@ fn raw_inline_uses_backticks() {
 
         data: Data {
             args: None,
-            value: None,
+            meta: None,
         },
 
         content: Some(wrap_content(vec![Inline::Raw(RawText::new(
@@ -468,12 +470,12 @@ fn thematic_break() {
 
 #[test]
 fn a_declaration_exports_as_nothing() {
-    let mut declaration = tomet_tree::declaration_new("export");
+    let mut declaration = tomet_tree::attribute_new("export");
     declaration.data.args = Some(Tuple::from_named([(
         "type".to_string(),
         Value::Scalar(Scalar::Text("commonmark".to_string())),
     )]));
-    let doc = File {
+    let doc = Document {
         header: vec![declaration],
         body: Vec::new(),
         span: Span::dummy(),
@@ -529,7 +531,7 @@ fn wikilink_exports_to_markdown() {
 
 /// A paragraph holding one `@link(target)`, with `label` as its content when
 /// there is one.
-fn link_doc(target: &str, label: Option<&str>) -> File {
+fn link_doc(target: &str, label: Option<&str>) -> Document {
     let mut el = tomet_tree::element_new(Name::bare("link"));
     el.data.args = Some(Tuple::from_named([(
         "target".to_string(),
@@ -610,9 +612,10 @@ fn an_unprepared_interpolation_renders_as_its_own_source() {
     // (`inline_to_md` renders a `SoftBreak` as a literal newline,
     // not a space -- see its own comment) rather than being folded
     // into one long line.
-    let doc =
-        tomet_ast_parser::parse_file("Issue: $gh(42)\nFooter: $(copyright)\nMath: $add(10, 5)\n")
-            .unwrap();
+    let doc = tomet_ast_parser::parse_document(
+        "Issue: $gh(42)\nFooter: $(copyright)\nMath: $add(10, 5)\n",
+    )
+    .unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "Issue: $gh(42)\nFooter: $(copyright)\nMath: $add(10, 5)\n\n"
@@ -621,8 +624,8 @@ fn an_unprepared_interpolation_renders_as_its_own_source() {
 
 #[test]
 fn inline_footnote_exports_to_markdown() {
-    let doc =
-        tomet_ast_parser::parse_file("This has a footnote @ftn[a short note] in text.\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("This has a footnote @ftn[a short note] in text.\n")
+        .unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert!(
         md.contains("This has a footnote [^1] in text."),
@@ -639,7 +642,7 @@ Prose B @ftn(shared).
 
 @ftn(shared)[Shared footnote explanation.]
 ";
-    let doc = tomet_ast_parser::parse_file(src).unwrap();
+    let doc = tomet_ast_parser::parse_document(src).unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert!(md.contains("Prose A [^1]."), "got: {md}");
     assert!(md.contains("Prose B [^1]."), "got: {md}");
@@ -654,7 +657,7 @@ Prose B @ftn(shared).
 #[test]
 fn tag_elements_export_to_markdown() {
     let src = "@tag(rust, tomet) and @tag(spec)\n";
-    let doc = tomet_ast_parser::parse_file(src).unwrap();
+    let doc = tomet_ast_parser::parse_document(src).unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert_eq!(md.trim(), "#rust #tomet and #spec");
 }
@@ -666,7 +669,7 @@ fn task_elements_export_to_markdown() {
 -@task(todo)[ Todo task ]
 -@task(\" \")[ Unchecked task ]
 ";
-    let doc = tomet_ast_parser::parse_file(src).unwrap();
+    let doc = tomet_ast_parser::parse_document(src).unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert_eq!(
         md.trim(),
@@ -677,14 +680,15 @@ fn task_elements_export_to_markdown() {
 #[test]
 fn standalone_task_element_exports_to_markdown() {
     let src = "@task(done)[ Single task ]\n";
-    let doc = tomet_ast_parser::parse_file(src).unwrap();
+    let doc = tomet_ast_parser::parse_document(src).unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert_eq!(md.trim(), "[x] Single task");
 }
 
 #[test]
 fn a_key_that_is_not_an_attribute_name_adds_no_attribute() {
-    let doc = tomet_ast_parser::parse_file("@x(\"a onclick=alert(1)\": 1, plain: 2)\n").unwrap();
+    let doc =
+        tomet_ast_parser::parse_document("@x(\"a onclick=alert(1)\": 1, plain: 2)\n").unwrap();
     let md = to_markdown(&doc, &carried(&doc));
     assert!(md.contains(" data-plain=\"2\""), "{md}");
     assert!(!md.contains("onclick="), "{md}");
@@ -692,13 +696,14 @@ fn a_key_that_is_not_an_attribute_name_adds_no_attribute() {
 
 #[test]
 fn a_comment_exports_as_an_html_comment() {
-    let doc = tomet_ast_parser::parse_file("@comment[ A block comment ]\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("@comment[ A block comment ]\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "<!-- A block comment -->\n\n"
     );
 
-    let doc = tomet_ast_parser::parse_file("before @comment[ an inline comment ] after\n").unwrap();
+    let doc =
+        tomet_ast_parser::parse_document("before @comment[ an inline comment ] after\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)).trim(),
         "before <!-- an inline comment --> after"
@@ -707,7 +712,8 @@ fn a_comment_exports_as_an_html_comment() {
 
 #[test]
 fn a_comment_written_in_std_exports_the_same() {
-    let doc = tomet_ast_parser::parse_file("@std.comment[ Generated from file.tmt. ]\n").unwrap();
+    let doc =
+        tomet_ast_parser::parse_document("@std.comment[ Generated from file.tmt. ]\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "<!-- Generated from file.tmt. -->\n\n"
@@ -716,7 +722,7 @@ fn a_comment_written_in_std_exports_the_same() {
 
 #[test]
 fn a_comment_cannot_end_early() {
-    let doc = tomet_ast_parser::parse_file("@comment[ foo --> bar ]\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("@comment[ foo --> bar ]\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "<!-- foo -- > bar -->\n\n"
@@ -726,7 +732,7 @@ fn a_comment_cannot_end_early() {
 #[test]
 fn a_type_seat_is_shown_as_written_in_a_block_and_in_text() {
     let doc =
-        tomet_ast_parser::parse_file("<$list(string, length: 6)>\n\nid <$uuid> and <$date>\n")
+        tomet_ast_parser::parse_document("<$list(string, length: 6)>\n\nid <$uuid> and <$date>\n")
             .unwrap();
     // The `<` is no HTML tag's, so it needs no escape; `_` and the like are Markdown's.
     assert_eq!(
@@ -738,18 +744,18 @@ fn a_type_seat_is_shown_as_written_in_a_block_and_in_text() {
 #[test]
 fn list_marker_rules_1_to_3_unordered() {
     // 1. Lowercase `x` is a checked task item.
-    let doc = tomet_ast_parser::parse_file("- (x) done\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (x) done\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- [x] done\n\n");
 
     // 2. Empty tuple is an unchecked task item.
-    let doc = tomet_ast_parser::parse_file("- () unchecked\n- ( ) space unchecked\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- () unchecked\n- ( ) space unchecked\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [ ] unchecked\n- [ ] space unchecked\n\n"
     );
 
     // 3. Other scalar markers become bold labels.
-    let doc = tomet_ast_parser::parse_file("- (feat) New feature\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (feat) New feature\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **feat**: New feature\n\n"
@@ -757,7 +763,8 @@ fn list_marker_rules_1_to_3_unordered() {
 
     // Explicit key `marker:` produces the same output.
     let doc =
-        tomet_ast_parser::parse_file("- (marker: x) done\n- (marker: feat) New feature\n").unwrap();
+        tomet_ast_parser::parse_document("- (marker: x) done\n- (marker: feat) New feature\n")
+            .unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [x] done\n- **feat**: New feature\n\n"
@@ -766,7 +773,8 @@ fn list_marker_rules_1_to_3_unordered() {
 
 #[test]
 fn list_marker_rule_4_ordered_list() {
-    let doc = tomet_ast_parser::parse_file("-. (x) done\n-. () todo\n-. (feat) feature\n").unwrap();
+    let doc =
+        tomet_ast_parser::parse_document("-. (x) done\n-. () todo\n-. (feat) feature\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "1. [x] done\n2. [ ] todo\n3. **feat**: feature\n\n"
@@ -776,19 +784,19 @@ fn list_marker_rule_4_ordered_list() {
 #[test]
 fn list_marker_rule_5_multiline_item() {
     let doc =
-        tomet_ast_parser::parse_file("- (feat)| first line\n        | second line\n").unwrap();
+        tomet_ast_parser::parse_document("- (feat)| first line\n        | second line\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **feat**: first line\nsecond line\n\n"
     );
 
-    let doc = tomet_ast_parser::parse_file("- (x)| first line\n     | second line\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (x)| first line\n     | second line\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [x] first line\nsecond line\n\n"
     );
 
-    let doc = tomet_ast_parser::parse_file("- ()| first line\n    | second line\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- ()| first line\n    | second line\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [ ] first line\nsecond line\n\n"
@@ -797,7 +805,7 @@ fn list_marker_rule_5_multiline_item() {
 
 #[test]
 fn list_marker_rule_6_item_id_and_nested_sublist() {
-    let doc = tomet_ast_parser::parse_file(
+    let doc = tomet_ast_parser::parse_document(
         "- (feat)#(item-id) feature text\n  - (x) child done\n  - () child todo\n",
     )
     .unwrap();
@@ -810,22 +818,22 @@ fn list_marker_rule_6_item_id_and_nested_sublist() {
 #[test]
 fn list_marker_scalar_types_number_boolean_and_quoted() {
     // Number marker (12)
-    let doc = tomet_ast_parser::parse_file("- (12) number item\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (12) number item\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **12**: number item\n\n"
     );
 
     // Boolean markers
-    let doc =
-        tomet_ast_parser::parse_file("- (true) boolean true\n- (false) boolean false\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (true) boolean true\n- (false) boolean false\n")
+        .unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **true**: boolean true\n- **false**: boolean false\n\n"
     );
 
     // Quoted label
-    let doc = tomet_ast_parser::parse_file(
+    let doc = tomet_ast_parser::parse_document(
         "- (\"Core Capabilities\") quoted text\n- (\"12:01\") quoted time\n",
     )
     .unwrap();
@@ -835,13 +843,13 @@ fn list_marker_scalar_types_number_boolean_and_quoted() {
     );
 
     // Empty string label produces no label
-    let doc = tomet_ast_parser::parse_file("- (\"\") empty label\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\"\") empty label\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- empty label\n\n");
 }
 
 #[test]
 fn list_marker_label_escaping() {
-    let doc = tomet_ast_parser::parse_file("- (\"*bold*\") star\n- (\"_em_\") underscore\n- (\"[bracket]\") bracket\n- (\"`code`\") code\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\"*bold*\") star\n- (\"_em_\") underscore\n- (\"[bracket]\") bracket\n- (\"`code`\") code\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **\\*bold\\***: star\n- **\\_em\\_**: underscore\n- **\\[bracket\\]**: bracket\n- **\\`code\\`**: code\n\n"
@@ -851,107 +859,108 @@ fn list_marker_label_escaping() {
 #[test]
 fn list_marker_undecided_shapes_remain_unchanged() {
     // Uppercase X is a label
-    let doc = tomet_ast_parser::parse_file("- (X) uppercase x\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (X) uppercase x\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **X**: uppercase x\n\n"
     );
 
     // done is a label
-    let doc = tomet_ast_parser::parse_file("- (done) done label\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (done) done label\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **done**: done label\n\n"
     );
 
     // todo is a label
-    let doc = tomet_ast_parser::parse_file("- (todo) todo label\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (todo) todo label\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **todo**: todo label\n\n"
     );
 
     // Tuple marker
-    let doc = tomet_ast_parser::parse_file("- (marker: (1, 2)) tuple marker\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (marker: (1, 2)) tuple marker\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- tuple marker\n\n");
 
     // Marker with other keys beside it: marker is shown, other keys are not shown
-    let doc =
-        tomet_ast_parser::parse_file("- (marker: x, priority: high) with extra keys\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (marker: x, priority: high) with extra keys\n")
+        .unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [x] with extra keys\n\n"
     );
 
-    let doc =
-        tomet_ast_parser::parse_file("- (feat, priority: high) with extra keys label\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (feat, priority: high) with extra keys label\n")
+        .unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **feat**: with extra keys label\n\n"
     );
 
     // Two-space marker gives today's output (label)
-    let doc = tomet_ast_parser::parse_file("- (\"  \") two spaces\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\"  \") two spaces\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **  **: two spaces\n\n"
     );
 
     // Tab marker gives today's output (label)
-    let doc = tomet_ast_parser::parse_file("- (\"\t\") tab\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\"\t\") tab\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- **\t**: tab\n\n");
 
     // Second unnamed value: first is marker, second is not shown
-    let doc = tomet_ast_parser::parse_file("- (a, b) two unnamed values\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (a, b) two unnamed values\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- **a**: two unnamed values\n\n"
     );
 
     // No marker key in tuple
-    let doc = tomet_ast_parser::parse_file("- (priority: high) no marker key\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (priority: high) no marker key\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- no marker key\n\n");
 
     // Time trap without quotes (parses as entry 12: 01, no marker key)
-    let doc = tomet_ast_parser::parse_file("- (12:01) bare time trap\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (12:01) bare time trap\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- bare time trap\n\n");
 }
 
 #[test]
 fn list_marker_single_space_is_unchecked_task_item() {
     // Unordered
-    let doc = tomet_ast_parser::parse_file("- (\" \") open\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\" \") open\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- [ ] open\n\n");
 
     // Ordered
-    let doc = tomet_ast_parser::parse_file("-. (\" \") open\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("-. (\" \") open\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "1. [ ] open\n\n");
 
     // Nested
-    let doc = tomet_ast_parser::parse_file("- (\" \") parent\n  - (\" \") child\n").unwrap();
+    let doc = tomet_ast_parser::parse_document("- (\" \") parent\n  - (\" \") child\n").unwrap();
     assert_eq!(
         to_markdown(&doc, &carried(&doc)),
         "- [ ] parent\n  - [ ] child\n\n"
     );
 
     // ( ) and (" ") give the same output
-    let doc_empty_unordered = tomet_ast_parser::parse_file("- ( ) task\n").unwrap();
-    let doc_space_unordered = tomet_ast_parser::parse_file("- (\" \") task\n").unwrap();
+    let doc_empty_unordered = tomet_ast_parser::parse_document("- ( ) task\n").unwrap();
+    let doc_space_unordered = tomet_ast_parser::parse_document("- (\" \") task\n").unwrap();
     assert_eq!(
         to_markdown(&doc_empty_unordered, &carried(&doc_empty_unordered)),
         to_markdown(&doc_space_unordered, &carried(&doc_space_unordered))
     );
 
-    let doc_empty_ordered = tomet_ast_parser::parse_file("-. ( ) task\n").unwrap();
-    let doc_space_ordered = tomet_ast_parser::parse_file("-. (\" \") task\n").unwrap();
+    let doc_empty_ordered = tomet_ast_parser::parse_document("-. ( ) task\n").unwrap();
+    let doc_space_ordered = tomet_ast_parser::parse_document("-. (\" \") task\n").unwrap();
     assert_eq!(
         to_markdown(&doc_empty_ordered, &carried(&doc_empty_ordered)),
         to_markdown(&doc_space_ordered, &carried(&doc_space_ordered))
     );
 
-    let doc_empty_nested = tomet_ast_parser::parse_file("- ( ) parent\n  - ( ) child\n").unwrap();
+    let doc_empty_nested =
+        tomet_ast_parser::parse_document("- ( ) parent\n  - ( ) child\n").unwrap();
     let doc_space_nested =
-        tomet_ast_parser::parse_file("- (\" \") parent\n  - (\" \") child\n").unwrap();
+        tomet_ast_parser::parse_document("- (\" \") parent\n  - (\" \") child\n").unwrap();
     assert_eq!(
         to_markdown(&doc_empty_nested, &carried(&doc_empty_nested)),
         to_markdown(&doc_space_nested, &carried(&doc_space_nested))
@@ -985,51 +994,52 @@ fn list_marker_round_trip_task_lists() {
 #[test]
 fn list_marker_x_done_and_todo_are_labels() {
     // Unordered
-    let doc_x = tomet_ast_parser::parse_file("- (X) uppercase x\n").unwrap();
+    let doc_x = tomet_ast_parser::parse_document("- (X) uppercase x\n").unwrap();
     assert_eq!(
         to_markdown(&doc_x, &carried(&doc_x)),
         "- **X**: uppercase x\n\n"
     );
 
-    let doc_done = tomet_ast_parser::parse_file("- (done) done label\n").unwrap();
+    let doc_done = tomet_ast_parser::parse_document("- (done) done label\n").unwrap();
     assert_eq!(
         to_markdown(&doc_done, &carried(&doc_done)),
         "- **done**: done label\n\n"
     );
 
-    let doc_todo = tomet_ast_parser::parse_file("- (todo) todo label\n").unwrap();
+    let doc_todo = tomet_ast_parser::parse_document("- (todo) todo label\n").unwrap();
     assert_eq!(
         to_markdown(&doc_todo, &carried(&doc_todo)),
         "- **todo**: todo label\n\n"
     );
 
     // Ordered
-    let doc_x_ord = tomet_ast_parser::parse_file("-. (X) uppercase x\n").unwrap();
+    let doc_x_ord = tomet_ast_parser::parse_document("-. (X) uppercase x\n").unwrap();
     assert_eq!(
         to_markdown(&doc_x_ord, &carried(&doc_x_ord)),
         "1. **X**: uppercase x\n\n"
     );
 
-    let doc_done_ord = tomet_ast_parser::parse_file("-. (done) done label\n").unwrap();
+    let doc_done_ord = tomet_ast_parser::parse_document("-. (done) done label\n").unwrap();
     assert_eq!(
         to_markdown(&doc_done_ord, &carried(&doc_done_ord)),
         "1. **done**: done label\n\n"
     );
 
-    let doc_todo_ord = tomet_ast_parser::parse_file("-. (todo) todo label\n").unwrap();
+    let doc_todo_ord = tomet_ast_parser::parse_document("-. (todo) todo label\n").unwrap();
     assert_eq!(
         to_markdown(&doc_todo_ord, &carried(&doc_todo_ord)),
         "1. **todo**: todo label\n\n"
     );
 
     // x stays checked and X is the label **X**
-    let doc_both = tomet_ast_parser::parse_file("- (x) checked\n- (X) uppercase\n").unwrap();
+    let doc_both = tomet_ast_parser::parse_document("- (x) checked\n- (X) uppercase\n").unwrap();
     assert_eq!(
         to_markdown(&doc_both, &carried(&doc_both)),
         "- [x] checked\n- **X**: uppercase\n\n"
     );
 
-    let doc_both_ord = tomet_ast_parser::parse_file("-. (x) checked\n-. (X) uppercase\n").unwrap();
+    let doc_both_ord =
+        tomet_ast_parser::parse_document("-. (x) checked\n-. (X) uppercase\n").unwrap();
     assert_eq!(
         to_markdown(&doc_both_ord, &carried(&doc_both_ord)),
         "1. [x] checked\n2. **X**: uppercase\n\n"
@@ -1037,11 +1047,11 @@ fn list_marker_x_done_and_todo_are_labels() {
 }
 
 /// What a document read with no vault has in scope: the vocabularies tomet carries.
-fn carried(doc: &tomet_ast::File) -> tomet_semantics::Bindings {
+fn carried(doc: &tomet_ast::Document) -> tomet_semantics::Bindings {
     tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
 }
 
 /// [`to_markdown`] with what a vault-less caller binds.
-fn export(doc: &File) -> String {
+fn export(doc: &Document) -> String {
     to_markdown(doc, &carried(doc))
 }

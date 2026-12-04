@@ -3,14 +3,14 @@
 //! =[ Overview ]
 //!
 //! Handles conversion between CommonMark Markdown and the Tomet Abstract Syntax Tree
-//! ([`tomet_ast::File`]), supporting frontmatter, wikilinks, tables, callouts,
+//! ([`tomet_ast::Document`]), supporting frontmatter, wikilinks, tables, callouts,
 //! and standard markup.
 //!
 //! =[ Key Functions ]
 //!
-//! - (from_markdown) Parses CommonMark text into a Tomet [`tomet_ast::File`].
+//! - (from_markdown) Parses CommonMark text into a Tomet [`tomet_ast::Document`].
 //! - (from_markdown_with_options) Parses CommonMark text using custom [`ImportOptions`].
-//! - (to_markdown) Converts a Tomet [`tomet_ast::File`] into clean CommonMark text.
+//! - (to_markdown) Converts a Tomet [`tomet_ast::Document`] into clean CommonMark text.
 //!
 //! =[ Key Types ]
 //!
@@ -31,7 +31,7 @@ mod roundtrip_tests {
     use tomet_convert_html::render_body;
 
     /// What a document read with no vault has in scope: the vocabularies tomet carries.
-    fn carried(doc: &tomet_ast::File) -> tomet_semantics::Bindings {
+    fn carried(doc: &tomet_ast::Document) -> tomet_semantics::Bindings {
         tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
     }
 
@@ -98,8 +98,8 @@ mod roundtrip_tests {
 - docs: `{$ code }` stays
 ";
         let imported = from_markdown(md);
-        let tmt = tomet_printer::document_to_tm(&imported);
-        let reparsed = tomet_ast_parser::parse_file(&tmt)
+        let tmt = tomet_printer::document_to_tmt(&imported);
+        let reparsed = tomet_ast_parser::parse_document(&tmt)
             .unwrap_or_else(|e| panic!("failed to reparse printed .tmt:\n{tmt}\nerror: {e:?}"));
         let exported = to_markdown(&reparsed, &carried(&reparsed));
 

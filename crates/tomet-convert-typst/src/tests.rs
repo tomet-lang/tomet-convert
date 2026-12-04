@@ -1,8 +1,8 @@
 use super::*;
-use tomet_ast_parser::parse_file;
+use tomet_ast_parser::parse_document;
 
 fn typst(src: &str) -> String {
-    let doc = parse_file(src).unwrap();
+    let doc = parse_document(src).unwrap();
     to_typst(&doc, &carried(&doc))
 }
 
@@ -197,7 +197,7 @@ fn a_comment_written_in_std_is_the_same_comment() {
 fn a_comment_can_neither_end_early_nor_stay_open() {
     // Built rather than parsed: `/*` and `*/` are an author's comment in a `.tmt` source.
     let comment = |text: &str| {
-        let mut doc = parse_file("\n").unwrap();
+        let mut doc = parse_document("\n").unwrap();
         doc.body = vec![tomet_ast::Block::Element(tomet_semantics::comment_element(
             text,
             tomet_ast::Placement::Block,
@@ -221,6 +221,6 @@ fn a_type_seat_is_shown_as_written() {
 }
 
 /// What a document read with no vault has in scope: the vocabularies tomet carries.
-fn carried(doc: &tomet_ast::File) -> tomet_semantics::Bindings {
+fn carried(doc: &tomet_ast::Document) -> tomet_semantics::Bindings {
     tomet_semantics::LoadedVocabularies::default().bindings_for(doc)
 }
