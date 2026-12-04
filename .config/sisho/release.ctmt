@@ -1,0 +1,9 @@
+packages {
+  tomet-convert {
+    tag_prefix: v
+    version_files: (
+      (path: "nix/pkgs/tomet-convert.nix", pattern: [version = "<?version(version)>";])
+    )
+    changelog {
+      blueprint: "tmtroot/schema/changelog.blueprint.tmt"
+} } }
