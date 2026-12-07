@@ -907,7 +907,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert-html"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tomet-ast",
  "tomet-ast-parser",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert-markdown"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pulldown-cmark",
  "serde_yaml",
@@ -965,7 +965,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert-pandoc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -982,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "tomet-ast",
@@ -1001,7 +1001,7 @@ dependencies = [
 
 [[package]]
 name = "tomet-convert-typst"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tomet-ast",
  "tomet-ast-parser",

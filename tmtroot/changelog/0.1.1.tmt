@@ -1,0 +1,25 @@
+::kind(changelog)
+::id(changelog-0-1-1)
+::export(type: commonmark, path: docs/changelog/0.1.1.md)
+::meta(
+  lang: en
+)
+
+@comment[Generated from tmtroot/changelog/0.1.1.tmt. Edit that, then `tomet-convert .`.]
+
+=[ 0.1.1 ]
+
+Released on 2026-12-07.
+
+==[ Features ]
+
+- @strong[tomet]: follow tomet v0.6.0
+- write the outputs documents declare with ::export
+- convert Tomet documents to and from other formats
+
+==[ Other ]
+
+- format workspace
+- take the cache and parallel-order tests from tomet
+- own ExportType and the export link rewriting
+- take the conversion tests from tomet
