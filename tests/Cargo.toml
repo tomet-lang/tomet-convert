@@ -40,8 +40,8 @@ path = "src/markdown_printing.rs"
 
 [dependencies]
 #--- Tomet ---
-tomet-ast        = { workspace = true }
-tomet-semantics  = { workspace = true }
+tomet-ast       = { workspace = true }
+tomet-semantics = { workspace = true }
 #--- Crates.io ---
 serde_json = { workspace = true }
 

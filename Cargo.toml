@@ -35,8 +35,8 @@ tomet-load-config = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0
 tomet-printer     = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-scalar      = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-semantics   = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
-tomet-style       = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-span        = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
+tomet-style       = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-tree        = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-vault       = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 #--- Tomet ecosystem ---
