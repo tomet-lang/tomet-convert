@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use rayon::prelude::*;
 use tomet_load::Vault;
 use tomet_semantics::document_config;
 
@@ -530,8 +529,8 @@ fn export_one(settings: &ExportSettings, file_path: &Path) -> anyhow::Result<One
 /// Blueprint documents (`::kind(blueprint)` or `::blueprint(...)`) are skipped because their
 /// `::export` declarations are templates for instantiated documents rather than concrete targets.
 ///
-/// Running export across many documents parallelises per-file with rayon and
-/// acquires tokens from the jobserver gate. Profiling shows that parsing and
+/// Running export across many documents parallelises per-file within the
+/// jobserver budget (`jobserver_pool::map`). Profiling shows that parsing and
 /// rendering take ~0.65-1.2 ms per document (~35% source read, ~35% parse,
 /// ~14% prepare, ~15% render), so multi-file sweeps scale near-linearly with
 /// core count. When running with `--check`, documents declaring no export path
@@ -566,15 +565,10 @@ fn export_directory(
         },
     };
 
-    // Phase 1: Process documents in parallel governed by jobserver tokens
-    let results: Vec<Result<OneFileExport, String>> = files
-        .par_iter()
-        .map(|file| {
-            let _token = jobserver_gate::acquire();
-            export_one(&settings, file).map_err(|e| e.to_string())
-        })
-        .collect();
-    jobserver_gate::reclaim_implicit_token();
+    // Phase 1: Process documents in parallel within the jobserver budget
+    let results: Vec<Result<OneFileExport, String>> = jobserver_pool::map(&files, |file| {
+        export_one(&settings, file).map_err(|e| e.to_string())
+    });
 
     // Phase 2: Emit output and diagnostics in exact file order
     let mut exported_count = 0;

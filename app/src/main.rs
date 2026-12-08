@@ -83,7 +83,12 @@ const USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    jobserver_gate::init_from_env();
+    // SAFETY: before any other descriptor is opened or any other thread is started.
+    if let Err(err) = unsafe { jobserver_pool::init_from_env(None) } {
+        eprintln!(
+            "warning: no jobserver could be set up, so documents are handled one at a time: {err}"
+        );
+    }
 
     let result = if cli.to.is_none() && cli.from.is_none() {
         if let Err(message) = declared_only(&cli) {

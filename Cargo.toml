@@ -40,14 +40,12 @@ tomet-style       = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0
 tomet-tree        = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 tomet-vault       = { git = "https://github.com/tomet-lang/tomet.git", tag = "v0.6.0" }
 #--- Tomet ecosystem ---
-jobserver-gate = { git = "https://github.com/tomet-lang/jobserver-gate.git" }
+jobserver-pool = { git = "https://github.com/tomet-lang/jobserver-pool.git" }
 #--- Crates.io ---
 anyhow         = "1"
 clap           = { version = "4.6", features = ["derive"] }
-jobserver      = "0.1"
 nanoid         = "0.4"
 pulldown-cmark = "0.13"
-rayon          = "1"
 serde          = { version = "1", features = ["derive"] }
 serde_json     = { version = "1", features = ["preserve_order"] }
 serde_yaml     = "0.9"

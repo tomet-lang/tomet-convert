@@ -131,7 +131,7 @@ fn check_prints_the_same_with_a_jobserver() {
     let guard = setup_vault("tomet_convert_jobserver");
     let baseline = check(&guard.path).output().unwrap();
 
-    let client = jobserver::Client::new(1).unwrap();
+    let client = jobserver_pool::Client::new(1).unwrap();
     let mut cmd = check(&guard.path);
     client.configure(&mut cmd);
     let output = cmd
