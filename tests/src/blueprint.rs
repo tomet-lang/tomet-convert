@@ -4,9 +4,7 @@
 //! (`tests/src/blueprint.rs`), with the blueprint it read.
 
 const BLUEPRINT: &str = r#"::kind(blueprint)
-::blueprint(daily-note){
-  description: "Daily Standup & Plan"
-}
+::blueprint(daily-note, description: "Daily Standup & Plan")
 ::var(
   author: (type: string, default: "Anonymous")
   title: (type: string, default: "Daily")

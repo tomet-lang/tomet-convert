@@ -23,11 +23,7 @@ fn export_link_lookup_stays_inside_the_vault_regardless_of_working_directory() {
     let outside_txt = base.join("outside-secret.txt");
     fs::write(&outside_txt, "secret\n").expect("write outside txt");
 
-    fs::write(
-        vault.join(tomet_load_config::VAULT_CONFIG_FILE),
-        "::kind(config)\n",
-    )
-    .expect("write config");
+    fs::write(vault.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n").expect("write config");
     fs::write(vault.join("data.txt"), "inside-txt\n").expect("write data.txt");
     fs::write(vault.join("sub/ex.tmt"), "::kind(doc)\n#[ Sub Ex ]\n").expect("write sub/ex.tmt");
 

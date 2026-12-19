@@ -14,7 +14,7 @@
 <h1>糖衣は一行のまま</h1>
 <ul>
 <li>括弧を書かなければ一行。</li>
-<li id="sugar"><span class="tm-list-marker" data-12="01"></span> マーカーつきの糖衣</li>
+<li id="sugar"><span class="tm-list-marker" data-marker="12:01">[12:01]</span> マーカーつきの糖衣</li>
 <li>グループ のあとに続く地の文も項目に残る</li>
 </ul>
 <h1>セクションの糖衣</h1>
@@ -23,15 +23,7 @@
 <h1 data-tag="groups">引数も値も取れる</h1>
 <h1>セクションにならないもの</h1>
 <p>これは =イコール ではない。<code>=</code> の直後に空白もグループも無ければただの文字。</p>
-<h1><code>{...}</code> は名前つき要素も取る</h1>
-<p><code>{...}</code> は常にデータで、中身は書いた順の <code>Entry</code> の並び。裸の <code>(marker)[content]</code> も、名前つきの <code>@name</code> も同じ並びに入る。語彙が要素を宣言する形はこれが無いと書けない。</p>
-<div class="tm-element tm-element" data-value="card">カード一枚。<div class="tm-children">
-<div class="tm-element tm-args"><div class="tm-children">
-<div class="tm-element tm-param" data-value="id" data-type="uint" data-positional="true">通し番号。</div>
-</div>
-</div>
-<div class="tm-element tm-data" data-open="false"></div>
-</div>
-</div>
-<p>行頭にあって行を終える要素はブロック配置になる。<code>[content]</code> の中と同じ規則で、 <code>@args</code> がブロック形だと宣言されているのはそのため。</p>
+<h1><code>{...}</code> は <code>key: value</code> だけを取る</h1>
+<p><code>{...}</code> は <code>::meta(...)</code> の糖衣で、中身は書いた順の <code>key: value</code> の並び。要素も、鍵の値として書く。</p>
+<div class="tm-element tm-element" data-value="card" data-tomet-data="{&quot;args&quot;:[&quot;card&quot;],&quot;value&quot;:{&quot;args&quot;:{&quot;element&quot;:&quot;args&quot;,&quot;args&quot;:{}},&quot;data&quot;:{&quot;element&quot;:&quot;data&quot;,&quot;args&quot;:{}}}}">カード一枚。</div>
 <p><code>@</code> のあとにグループが続かなければ要素にならないのは、グループの中でも同じ。連絡は me@example.com まで。</p>

@@ -33,8 +33,8 @@
 //!   `Attr` is where data goes. Only the elements move.
 
 use tomet_ast::{
-    Attribute, Block as TmBlock, Document, Element, Id, Inline as TmInline, LineBreak, List,
-    MetaGroup, Name, Paragraph, Placement, RawText, Section, SoftBreak, Text, Tuple, TupleEntry,
+    Attribute, Bindings, Block as TmBlock, Document, Element, EntryKey, Id, Inline as TmInline,
+    LineBreak, List, Member, Name, Paragraph, Placement, RawText, Section, SoftBreak, Text, Tuple,
     Value,
 };
 use tomet_scalar::Scalar;
@@ -63,7 +63,7 @@ pub fn from_pandoc(doc: &PandocDoc) -> Document {
     });
     if let Some(id) = id {
         let mut id_declaration = attribute_new("id");
-        id_declaration.data.args = Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(id))]));
+        id_declaration.args = Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(id))]));
         header.push(id_declaration);
     }
     if !meta.is_empty() {
@@ -131,7 +131,7 @@ fn meta_declaration(meta: &crate::ast::Meta) -> Attribute {
         .iter()
         .map(|(k, v)| (k.clone(), meta_value_to_value(v)));
     let mut declaration = attribute_new("meta");
-    declaration.data.args = Some(Tuple::from_named(entries));
+    declaration.args = Some(Tuple::from_named(entries));
     declaration
 }
 
@@ -620,7 +620,7 @@ fn class_name(attr: &Attr) -> Option<String> {
 ///
 /// When [`EXACT_DATA_KEY`] is present it wins outright: it is the whole
 /// of the original `(args)` and `{value}`, so both groups come back
-fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<MetaGroup>) {
+fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<Bindings>) {
     let exact = attr
         .2
         .iter()
@@ -632,7 +632,7 @@ fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<MetaGroup>) {
             _ => None,
         });
         let value = obj.get("value").and_then(|v| match json_to_value(v) {
-            Value::Tuple(t) => Some(MetaGroup::from_map(t)),
+            Value::Tuple(t) => Some(t.into_parts().1),
             _ => None,
         });
         return (args, value);
@@ -646,7 +646,7 @@ fn extract_data_from_attr(attr: &Attr) -> (Option<Tuple>, Option<MetaGroup>) {
         entries.push((k.clone(), Value::Scalar(Scalar::Text(v.clone()))));
     }
     let value = if !entries.is_empty() {
-        Some(MetaGroup::from_map(Tuple::from_named(entries)))
+        Some(Bindings::from_named(entries))
     } else {
         None
     };
@@ -680,9 +680,10 @@ fn merge_arg(el: &mut Element, key: &str, value: Value) {
     match el.data.args.as_mut() {
         Some(tuple) => {
             tuple.remove(key);
-            let rest = std::mem::take(tuple).into_entries();
-            *tuple =
-                Tuple::from_entries(std::iter::once(TupleEntry::named(key, value)).chain(rest));
+            let (items, bindings) = std::mem::take(tuple).into_parts();
+            let first = (EntryKey::from(key), Member::Value(value));
+            *tuple = Tuple::try_from_parts(items, std::iter::once(first).chain(bindings))
+                .expect("the key was removed before it is put first");
         }
         None => el.data.args = Some(Tuple::from_named([(key.to_string(), value)])),
     }
@@ -900,7 +901,12 @@ mod tests {
                 Value::Scalar(Scalar::Text("x".to_string()))
             )]))
         );
-        let value = el.data.meta.as_ref().map(|v| v.as_data()).unwrap();
+        let value = el
+            .data
+            .meta
+            .as_ref()
+            .map(|v| Tuple::try_from_bindings(v.clone()).unwrap())
+            .unwrap();
         assert_eq!(
             value,
             Tuple::from_named([
@@ -930,7 +936,10 @@ mod tests {
         };
         assert_eq!(el.data.args, None);
         assert_eq!(
-            el.data.meta.as_ref().map(|v| v.as_data()),
+            el.data
+                .meta
+                .as_ref()
+                .map(|v| Tuple::try_from_bindings(v.clone()).unwrap()),
             Some(Tuple::from_named([(
                 "a".to_string(),
                 Value::Scalar(Scalar::Text("1".to_string()))
@@ -945,7 +954,7 @@ mod tests {
         let declaration = &back.header[0];
         assert!(declaration.name.is_bare_named("meta"));
         assert_eq!(
-            declaration.data.args,
+            declaration.args,
             Some(Tuple::from_named([
                 ("draft".to_string(), Value::Scalar(Scalar::Bool(true))),
                 (
@@ -967,7 +976,12 @@ mod tests {
         assert!(
             tomet_attribute::document_meta(&back)
                 .and_then(|meta| match meta {
-                    Value::Tuple(entries) => Some(entries.named().all(|(key, _)| key != "id")),
+                    Value::Tuple(entries) => Some(
+                        entries
+                            .bindings()
+                            .named_values()
+                            .all(|(key, _)| key != "id")
+                    ),
                     _ => None,
                 })
                 .unwrap_or(false)

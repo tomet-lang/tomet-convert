@@ -85,8 +85,7 @@ pub(crate) fn render_block(
 
 fn render_section(cx: &RenderCtx, sec: &Section, out: &mut String, state: &mut HeadingState) {
     let level = (sec.level as u8).clamp(1, 6);
-    let value_data = sec.data.meta.as_ref().map(|v| v.as_data());
-    let (class, data) = split_attrs(value_data.as_ref());
+    let (class, data) = split_attrs(sec.data.meta.as_ref());
     let mut id = id_attr(sec.id.as_ref());
     let text = inlines_to_plain(&sec.title);
     if id.is_none() && cx.options.auto_slug_headings {
@@ -182,8 +181,7 @@ fn render_heading_element(
 ) {
     let level = heading_level(el).unwrap_or(1);
     let content = el.content.unwrap_or(&[]);
-    let value_data = el.data.meta.as_ref().map(|v| v.as_data());
-    let (class, data) = split_attrs(value_data.as_ref());
+    let (class, data) = split_attrs(el.data.meta.as_ref());
     let mut id = id_attr(el.id);
     let text = crate::util::blocks_to_plain(content);
     if id.is_none() && cx.options.auto_slug_headings {
@@ -238,8 +236,7 @@ fn render_list(cx: &RenderCtx, list: &List, out: &mut String) {
             continue;
         }
 
-        let attrs = item.data.meta.as_ref().map(|v| v.as_data());
-        let (class, data) = split_attrs(attrs.as_ref());
+        let (class, data) = split_attrs(item.data.meta.as_ref());
         let id = id_attr(item.id.as_ref());
         out.push_str("<li");
         push_named_attrs(out, &id, &class, &data);
@@ -247,7 +244,7 @@ fn render_list(cx: &RenderCtx, list: &List, out: &mut String) {
         out.push('>');
         if let Some(marker) = &item.data.args {
             out.push_str("<span class=\"tm-list-marker\"");
-            for (k, v) in marker.named() {
+            for (k, v) in marker.bindings().named_values() {
                 push_data_attr(out, k, &v.plain_text());
             }
             if let Some(first_unnamed) = marker.nth_unnamed(0) {

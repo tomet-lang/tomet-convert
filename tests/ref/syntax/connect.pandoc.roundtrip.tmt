@@ -1,12 +1,5 @@
 - content
-- content
-- content
-- content
 
-- content
-
-- content
-- content
 - content
 
 - content
@@ -14,4 +7,4 @@
 
 =[title]
 
-=[title] { x: "1", y: "2" }
+=[title] { y: "2" }

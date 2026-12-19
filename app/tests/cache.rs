@@ -43,8 +43,8 @@ fn conversions_leave_misses_and_write_hits() {
     fs::create_dir_all(&root).unwrap();
 
     fs::write(
-        root.join("vault.config.tmt"),
-        "::kind(config)\n::cache(dir: \".tomet/cache\", local: true)\n",
+        root.join("vault.ctmt"),
+        "::kind(vault)\n::cache(dir: \".tomet/cache\", local: true)\n",
     )
     .unwrap();
     fs::write(

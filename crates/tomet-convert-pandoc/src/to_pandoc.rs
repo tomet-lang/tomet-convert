@@ -1,8 +1,8 @@
 //! `tomet_ast::Document` -> Pandoc's AST.
 
 use tomet_ast::{
-    Block as TmBlock, BodyView, Document, ElementView, Entry, Expression, Id, Inline as TmInline,
-    List, MetaGroup, Placement, Value,
+    Block as TmBlock, BodyView, Document, ElementView, Expression, Id, Inline as TmInline, List,
+    Placement, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{
@@ -44,10 +44,7 @@ pub fn to_pandoc(doc: &Document, bindings: &Bindings) -> PandocDoc {
     }
     let mut out = PandocDoc::new(blocks);
     if let Some(Value::Tuple(entries)) = tomet_attribute::document_meta(doc) {
-        out.meta = entries
-            .named()
-            .map(|(k, v)| (k.to_string(), meta_value(v)))
-            .collect();
+        out.meta = meta_map(entries.bindings());
     }
     // The identity of a document is the declaration `::id(...)`; Pandoc's metadata map is where
     // it goes, as `id`.
@@ -72,6 +69,21 @@ pub fn to_pandoc(doc: &Document, bindings: &Bindings) -> PandocDoc {
 /// lossy edge here, and step 8's round-trip snapshot is where it should
 /// stay visible.
 #[deny(clippy::wildcard_enum_match_arm)]
+/// The named entries of a group as Pandoc metadata, a nested scope (`plain.key: 2`) as a map of its
+/// own.
+fn meta_map(bindings: &tomet_ast::Bindings) -> std::collections::BTreeMap<String, MetaValue> {
+    bindings
+        .named()
+        .map(|(k, member)| {
+            let value = match member {
+                tomet_ast::Member::Value(v) => meta_value(v),
+                tomet_ast::Member::Scope(s) => MetaValue::MetaMap(meta_map(s.bindings())),
+            };
+            (k.to_string(), value)
+        })
+        .collect()
+}
+
 fn meta_value(v: &Value) -> MetaValue {
     match v {
         Value::Scalar(s) => match s {
@@ -85,15 +97,10 @@ fn meta_value(v: &Value) -> MetaValue {
             Scalar::Text(s) => MetaValue::MetaInlines(text_to_inlines(s)),
         },
         Value::Tuple(tuple) => {
-            if tuple.has_no_named() {
+            if tuple.has_no_bindings() {
                 MetaValue::MetaList(tuple.unnamed().map(meta_value).collect())
             } else {
-                MetaValue::MetaMap(
-                    tuple
-                        .named()
-                        .map(|(k, v)| (k.to_string(), meta_value(v)))
-                        .collect(),
-                )
+                MetaValue::MetaMap(meta_map(tuple.bindings()))
             }
         }
         // A call (e.g. a `type: list(string)`) has no meaning as
@@ -579,8 +586,7 @@ fn push_word(word: &mut String, out: &mut Vec<Inline>) {
     }
 }
 
-/// An element's own body as blocks: its `[content]`, then any elements
-/// its `{...}` group holds as children.
+/// An element's own body as blocks: its `[content]`. Its `{...}` group holds pairs, which are data.
 fn element_body_blocks(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Block> {
     body_blocks(cx, el.body())
 }
@@ -588,16 +594,7 @@ fn element_body_blocks(cx: &PandocCtx, el: ElementView<'_>) -> Vec<Block> {
 /// [`element_body_blocks`] for a body view.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn body_blocks(cx: &PandocCtx, body: BodyView<'_>) -> Vec<Block> {
-    let mut blocks = element_content_to_blocks(cx, body.content.unwrap_or(&[]));
-    if let Some(MetaGroup(entries)) = body.data.meta.as_ref() {
-        for entry in entries {
-            match entry {
-                Entry::Element(child) => blocks.extend(element_to_blocks(cx, child.as_view())),
-                Entry::Pair(..) | Entry::Hole(_) => {}
-            }
-        }
-    }
-    blocks
+    element_content_to_blocks(cx, body.content.unwrap_or(&[]))
 }
 
 /// Content flattened to plain text, for slots that cannot hold markup --
@@ -825,10 +822,9 @@ fn attr_of(el: ElementView<'_>, classes: &[&str]) -> Attr {
 
 fn section_attr(sec: &tomet_ast::Section) -> Attr {
     let args = sec.data.args.as_ref();
-    let value = sec.data.meta.as_ref().map(|v| v.as_data());
     attr_from(
         sec.id.as_ref(),
-        flatten_data(args, value.as_ref()).into_pairs(),
+        flatten_data(args, sec.data.meta.as_ref()).into_pairs(),
         &[],
     )
 }
@@ -838,10 +834,9 @@ fn section_attr(sec: &tomet_ast::Section) -> Attr {
 /// For the builtins whose args the mapping already consumed into a
 /// dedicated field: a heading's level, a link's or image's target.
 fn attr_from_value(el: ElementView<'_>, classes: &[&str]) -> Attr {
-    let value = el.data.meta.as_ref().map(|v| v.as_data());
     attr_from(
         el.id,
-        flatten_data(None, value.as_ref()).into_pairs(),
+        flatten_data(None, el.data.meta.as_ref()).into_pairs(),
         classes,
     )
 }

@@ -78,7 +78,7 @@ fn export_single_file(
 /// find, which keeps a loose file exporting beside itself rather than
 /// into whatever directory the shell happened to be in.
 fn project_root_for(target: &Path) -> PathBuf {
-    if let Some((_, _, root)) = tomet_load_config::find_config_file(target) {
+    if let Some((_, _, root)) = tomet_load_config::find_vault(target) {
         return root;
     }
     if target.is_dir() {
@@ -643,11 +643,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         let sub = root.join("sub");
         fs::create_dir_all(&sub).expect("temp dirs");
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n").expect("config");
 
         let src = sub.join("doc.tmt");
         fs::write(
@@ -684,11 +680,7 @@ mod tests {
         ));
         let vault = sandbox.join("vault");
         fs::create_dir_all(vault.join("sub")).expect("temp dirs");
-        fs::write(
-            vault.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("config");
+        fs::write(vault.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n").expect("config");
         (sandbox, vault)
     }
 
@@ -826,11 +818,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tomet_test_export_dir_{name}"));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("temp dir");
-        fs::write(
-            dir.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("config");
+        fs::write(dir.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n").expect("config");
         fs::write(
             dir.join("good.tmt"),
             "::export(type: commonmark, path: \"good.md\")\n\n#[ Good ]\n",
@@ -905,8 +893,8 @@ mod tests {
         fs::create_dir_all(root.join("docs")).expect("create dirs");
 
         fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n::field(lang: (type: string), lang_name: (type: string))\n",
+            root.join(tomet_load_config::VAULT_FILE),
+            "::kind(vault)\n::field(lang: (type: string), lang_name: (type: string))\n",
         )
         .expect("write config");
 
@@ -1038,11 +1026,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("create dir");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
 
         fs::write(
             root.join("source.tmt"),
@@ -1089,8 +1074,8 @@ mod tests {
         let dest = root.join("dist");
 
         fs::write(
-            root.join("src").join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
+            root.join("src").join(tomet_load_config::VAULT_FILE),
+            "::kind(vault)\n",
         )
         .expect("write config");
 
@@ -1136,11 +1121,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("docs")).expect("create docs dir");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
 
         fs::write(
             root.join("readme.tmt"),
@@ -1184,11 +1166,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("create dir");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
 
         let doc_src = root.join("doc.tmt");
         fs::write(
@@ -1239,11 +1218,8 @@ mod tests {
         fs::create_dir_all(root.join("docs")).expect("create dirs");
         fs::create_dir_all(root.join("tmtroot/why")).expect("create dirs");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
 
         fs::write(
             root.join("tmtroot/why/root.tmt"),
@@ -1283,11 +1259,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("create root");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
         fs::write(
             root.join("doc.tmt"),
             "::export(type: commonmark, path: \"out/doc.md\")\n#[ Doc ]\nHello\n",
@@ -1320,11 +1293,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("create root");
 
-        fs::write(
-            root.join(tomet_load_config::VAULT_CONFIG_FILE),
-            "::kind(config)\n",
-        )
-        .expect("write config");
+        fs::write(root.join(tomet_load_config::VAULT_FILE), "::kind(vault)\n")
+            .expect("write config");
         let bp = root.join("note.blueprint.tmt");
         fs::write(
             &bp,

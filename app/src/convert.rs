@@ -325,7 +325,7 @@ fn convert_tree_file(
 }
 
 fn markdown_files(dir: &Path) -> Vec<PathBuf> {
-    let (config, _, config_root) = tomet_load_config::find_config_file(dir).unwrap_or((
+    let (config, _, config_root) = tomet_load_config::find_vault(dir).unwrap_or((
         tomet_config::PrinterConfig::default(),
         dir.to_path_buf(),
         dir.to_path_buf(),
@@ -393,7 +393,7 @@ fn from_markdown(src: &str, path: &Path) -> Result<String> {
     // Standard input has no place of its own; it borrows the working
     // directory's config.
     let at = if is_stdin(path) { Path::new(".") } else { path };
-    let (config, _, _) = tomet_load_config::find_config_file(at).unwrap_or((
+    let (config, _, _) = tomet_load_config::find_vault(at).unwrap_or((
         tomet_config::PrinterConfig::default(),
         at.to_path_buf(),
         at.to_path_buf(),

@@ -127,7 +127,7 @@ pub(crate) fn render_link_element(
     // `element_args_view`) doesn't also leak out as a stray
     // `data-tm` attribute alongside the real `target`-derived `href`.
     if let Some(args) = &args_view {
-        push_data_attrs(out, Some(args.tuple()), &["target"]);
+        push_data_attrs(out, Some(args.tuple()), None, &["target"]);
     }
     out.push('>');
     render_content_or_fallback(cx, el, &target, out);

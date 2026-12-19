@@ -1,5 +1,9 @@
 {
-  "pandoc-api-version": [1, 23, 1],
+  "pandoc-api-version": [
+    1,
+    23,
+    1
+  ],
   "meta": {
     "call": {
       "t": "MetaString",
@@ -88,7 +92,11 @@
       "t": "Header",
       "c": [
         1,
-        ["", [], []],
+        [
+          "",
+          [],
+          []
+        ],
         [
           {
             "t": "Str",
@@ -137,9 +145,14 @@
       "c": [
         [
           "",
-          ["tomet-memo"],
           [
-            ["entries", "a, b"],
+            "tomet-memo"
+          ],
+          [
+            [
+              "entries",
+              "a, b"
+            ],
             [
               "tomet-data",
               "{\"args\":{\"spelled\":{\"call\":\"enum\",\"args\":[1,2]},\"scalar\":{\"Scalar\":{\"Int\":1}},\"entries\":[\"a\",\"b\"]}}"
@@ -154,7 +167,9 @@
       "c": [
         [
           "",
-          ["tomet-memo"],
+          [
+            "tomet-memo"
+          ],
           [
             [
               "tomet-data",
@@ -169,7 +184,11 @@
       "t": "Header",
       "c": [
         1,
-        ["", [], []],
+        [
+          "",
+          [],
+          []
+        ],
         [
           {
             "t": "Str",
@@ -260,10 +279,14 @@
       "c": [
         [
           "",
-          ["tomet-memo"],
           [
-            ["value", "a"],
-            ["tomet-data", "{\"args\":{\"<$int>\":\"b\",\"<$uuid>\":\"c\"}}"]
+            "tomet-memo"
+          ],
+          [
+            [
+              "tomet-data",
+              "{\"args\":{\"<$int>\":\"b\",\"<$uuid>\":\"c\"}}"
+            ]
           ]
         ],
         []
@@ -273,7 +296,11 @@
       "t": "Header",
       "c": [
         1,
-        ["", [], []],
+        [
+          "",
+          [],
+          []
+        ],
         [
           {
             "t": "Str",
@@ -315,11 +342,22 @@
       "c": [
         [
           "",
-          ["tomet-memo"],
           [
-            ["k", "c"],
-            ["5", "d"],
-            ["value", "a"],
+            "tomet-memo"
+          ],
+          [
+            [
+              "k",
+              "c"
+            ],
+            [
+              "5",
+              "d"
+            ],
+            [
+              "value",
+              "a"
+            ],
             [
               "tomet-data",
               "{\"args\":{\"0\":\"a\",\"1\":\"b\",\"k\":\"c\",\"5\":\"d\"}}"
@@ -334,9 +372,14 @@
       "c": [
         [
           "",
-          ["tomet-memo"],
           [
-            ["value", "a, b"],
+            "tomet-memo"
+          ],
+          [
+            [
+              "value",
+              "a, b"
+            ],
             [
               "tomet-data",
               "{\"args\":[[\"a\",\"b\"],{\"k\":\"a\",\"j\":\"b\"},[[\"x\"],{}]]}"

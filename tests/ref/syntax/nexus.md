@@ -22,16 +22,11 @@
 
 # Connects
 
-A nameless connect `::{...}` or `::(...)` is the one place `{...}` stands without
-a nexus of its own: it puts data into the host it follows.
+`{...}` is the sugar of `::meta(...)`: both write the data of the host they follow.
 
 <div data-tm-kind="memo" data-a="1"></div>
 
-<div data-tm-kind="memo" data-b="2"></div>
-
 <div data-tm-kind="memo" data-a="1"></div>
-
-- 項目
 
 - 項目
 

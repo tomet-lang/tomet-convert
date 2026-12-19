@@ -72,8 +72,7 @@ pub(crate) fn render_raw_element(el: ElementView<'_>, out: &mut String, inline: 
         .map(ValueExt::plain_text)
         .unwrap_or_default();
     let code = el.content.map(blocks_to_plain).unwrap_or_default();
-    let attrs = el.data.meta.as_ref().map(|v| v.as_data());
-    let (class, data) = split_attrs(attrs.as_ref());
+    let (class, data) = split_attrs(el.data.meta.as_ref());
     let id = id_attr(el.id);
 
     if inline {

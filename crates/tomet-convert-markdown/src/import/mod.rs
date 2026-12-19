@@ -31,7 +31,7 @@
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use tomet_ast::{
     Block, Data, Document, Element, Inline, LineBreak, List, ListItem, Name, Paragraph, Placement,
-    RawText, Section, SoftBreak, Text, Tuple, TupleEntry, Value,
+    RawText, Section, SoftBreak, Text, Tuple, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_semantics::{ElementKind, classify_std_lenient, comment_element};
@@ -171,13 +171,12 @@ pub fn from_markdown_with_options(src: &str, options: &ImportOptions) -> Documen
         if let Some((pos, text)) = id {
             entries.remove(pos);
             let mut id_declaration = attribute_new("id");
-            id_declaration.data.args =
-                Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(text))]));
+            id_declaration.args = Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(text))]));
             header.push(id_declaration);
         }
         if !had_id || !entries.is_empty() {
             let mut meta_declaration = attribute_new("meta");
-            meta_declaration.data.args = Some(Tuple::from_named(entries));
+            meta_declaration.args = Some(Tuple::from_named(entries));
             header.push(meta_declaration);
         }
     }
@@ -418,14 +417,11 @@ fn end_frame(stack: &mut Vec<Frame>, tag_end: TagEnd, options: &ImportOptions) {
                     t.value = t.value.trim_start().to_string();
                 }
 
-                let mut entries = vec![TupleEntry::unnamed(Value::Scalar(Scalar::Text(variant)))];
+                let mut args = Tuple::from_unnamed([Value::Scalar(Scalar::Text(variant))]);
                 if let Some(t_str) = title {
-                    entries.push(TupleEntry::named(
-                        "title",
-                        Value::Scalar(Scalar::Text(t_str)),
-                    ));
+                    args.try_push_named("title", Value::Scalar(Scalar::Text(t_str)))
+                        .expect("a callout's title is its only key");
                 }
-                let args = Tuple::from_entries(entries);
 
                 let el = Element {
                     name: Name::bare("callout"),

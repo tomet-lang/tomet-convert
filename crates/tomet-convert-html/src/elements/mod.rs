@@ -18,9 +18,9 @@ pub(crate) use text::{
 };
 
 use crate::block::push_span_attrs;
-use crate::util::{escape_attr, escape_html, id_attr, push_data_attrs, push_value_data_attrs};
+use crate::util::{escape_attr, escape_html, id_attr, push_data_attrs};
 use crate::{CustomElementCtx, RenderCtx};
-use tomet_ast::{BodyView, ElementView, Entry, Expression, MetaGroup};
+use tomet_ast::{BodyView, ElementView, Expression};
 use tomet_semantics::{comment_text, element_args_view_in, extract_tags, is_attribute};
 use tomet_tree::ValueExt;
 
@@ -229,42 +229,14 @@ fn render_generic(cx: &RenderCtx, kind: &str, body: BodyView<'_>, out: &mut Stri
     if let Some(id) = id_attr(body.id) {
         out.push_str(&format!(" id=\"{}\"", escape_attr(&id)));
     }
-    push_data_attrs(out, body.data.args.as_ref(), &[]);
-    push_value_data_attrs(out, body.data);
+    push_data_attrs(out, body.data.args.as_ref(), body.data.meta.as_ref(), &[]);
     out.push('>');
     if let Some(content) = body.content {
         crate::block::render_content_blocks(cx, content, out);
     }
-    if let Some(value) = &body.data.meta {
-        render_element_value(cx, value, out);
-    }
     out.push_str(&format!("</{tag}>"));
     if !inline {
         out.push('\n');
-    }
-}
-
-#[deny(clippy::wildcard_enum_match_arm)]
-fn render_element_value(cx: &RenderCtx, value: &MetaGroup, out: &mut String) {
-    match value {
-        // Only the elements. A group's *pairs* are data and left the body
-        // for `data-*` beside `(args)`; see `push_value_data_attrs`.
-        MetaGroup(entries) => {
-            let mut inner = String::new();
-            for entry in entries {
-                match entry {
-                    Entry::Element(child) => {
-                        render_element(cx, child.as_view(), &mut inner, false);
-                    }
-                    Entry::Pair(..) | Entry::Hole(_) => {}
-                }
-            }
-            if !inner.is_empty() {
-                out.push_str("<div class=\"tm-children\">\n");
-                out.push_str(&inner);
-                out.push_str("</div>\n");
-            }
-        }
     }
 }
 

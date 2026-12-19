@@ -120,7 +120,7 @@ mod tests {
         let declaration = &doc.header[0];
         assert_eq!(declaration.name, Name::bare("meta"));
         assert_eq!(
-            declaration.data.args,
+            declaration.args,
             Some(Tuple::from_named([
                 (
                     "title".to_string(),
@@ -144,7 +144,7 @@ mod tests {
         let declaration = &doc.header[0];
         assert_eq!(declaration.name, Name::bare("meta"));
         assert_eq!(
-            declaration.data.args,
+            declaration.args,
             Some(Tuple::from_named([
                 (
                     "title".to_string(),
@@ -169,7 +169,7 @@ mod tests {
         assert_eq!(doc.body.len(), 1);
         let declaration = &doc.header[0];
         assert_eq!(
-            declaration.data.args,
+            declaration.args,
             Some(Tuple::from_named([(
                 "topics".to_string(),
                 Value::Tuple(Tuple::from_unnamed(vec![

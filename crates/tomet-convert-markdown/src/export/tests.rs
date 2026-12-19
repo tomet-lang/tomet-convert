@@ -1,7 +1,6 @@
 use super::*;
 use tomet_ast::{
-    Attribute, Data, Document, Element, MetaGroup, Name, Paragraph, Placement, RawText, Text,
-    Tuple, Value,
+    Attribute, Data, Document, Element, Name, Paragraph, Placement, RawText, Text, Tuple, Value,
 };
 use tomet_scalar::Scalar;
 use tomet_span::Span;
@@ -99,15 +98,9 @@ fn adjacent_meta_blocks_have_no_visible_output() {
     // Markdown.
     fn meta_declaration(tag: &str) -> Attribute {
         let mut declaration = tomet_tree::attribute_new("meta");
-        declaration.data = Data {
-            args: Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(
-                tag.to_string(),
-            ))])),
-            meta: Some(MetaGroup::from_map(Tuple::from_named([(
-                "key".to_string(),
-                Value::Scalar(Scalar::Text("value".to_string())),
-            )]))),
-        };
+        declaration.args = Some(Tuple::from_unnamed([Value::Scalar(Scalar::Text(
+            tag.to_string(),
+        ))]));
         declaration
     }
     let doc = Document {
@@ -471,7 +464,7 @@ fn thematic_break() {
 #[test]
 fn a_declaration_exports_as_nothing() {
     let mut declaration = tomet_tree::attribute_new("export");
-    declaration.data.args = Some(Tuple::from_named([(
+    declaration.args = Some(Tuple::from_named([(
         "type".to_string(),
         Value::Scalar(Scalar::Text("commonmark".to_string())),
     )]));
@@ -920,9 +913,13 @@ fn list_marker_undecided_shapes_remain_unchanged() {
     let doc = tomet_ast_parser::parse_document("- (priority: high) no marker key\n").unwrap();
     assert_eq!(to_markdown(&doc, &carried(&doc)), "- no marker key\n\n");
 
-    // Time trap without quotes (parses as entry 12: 01, no marker key)
-    let doc = tomet_ast_parser::parse_document("- (12:01) bare time trap\n").unwrap();
-    assert_eq!(to_markdown(&doc, &carried(&doc)), "- bare time trap\n\n");
+    // A bare time is a `time` value, so it is the marker (once, before `time` existed, `12:01`
+    // read as the entry `12: 01` and the item had no marker).
+    let doc = tomet_ast_parser::parse_document("- (12:01) bare time\n").unwrap();
+    assert_eq!(
+        to_markdown(&doc, &carried(&doc)),
+        "- **12:01**: bare time\n\n"
+    );
 }
 
 #[test]

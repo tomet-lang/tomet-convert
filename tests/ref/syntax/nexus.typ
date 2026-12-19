@@ -13,9 +13,7 @@
 
 = Connects
 
-A nameless connect `::{...}` or `::(...)` is the one place `{...}` stands without a nexus of its own: it puts data into the host it follows.
-
-- 項目
+`{...}` is the sugar of `::meta(...)`: both write the data of the host they follow.
 
 - 項目
 

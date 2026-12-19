@@ -1,6 +1,6 @@
 //! Attribute, value and escaping helpers shared by the renderers.
 
-use tomet_ast::{Block, Data, Id, Inline, Tuple};
+use tomet_ast::{Bindings, Block, Id, Inline, Tuple};
 use tomet_semantics::{EXACT_DATA_KEY, flatten_data, is_attribute_key};
 use tomet_tree::ValueExt;
 
@@ -61,11 +61,12 @@ pub(crate) fn blocks_to_plain(blocks: &[Block]) -> String {
     s
 }
 
-pub(crate) fn split_attrs(attrs: Option<&Tuple>) -> (Option<String>, Vec<(String, String)>) {
+/// The `cssclass` and the `data-*` pairs of a `{value}` group.
+pub(crate) fn split_attrs(meta: Option<&Bindings>) -> (Option<String>, Vec<(String, String)>) {
     let mut class = None;
     let mut data = Vec::new();
-    if let Some(tuple) = attrs {
-        for (k, v) in tuple.named() {
+    if let Some(bindings) = meta {
+        for (k, v) in bindings.named_values() {
             match k {
                 "cssclass" => class = Some(v.plain_text()),
                 _ => data.push((k.to_string(), v.plain_text())),
@@ -110,54 +111,38 @@ pub(crate) fn push_data_attr(out: &mut String, key: &str, value: &str) {
     }
 }
 
-/// Writes an element's arguments as `data-*` attributes.
+/// Writes an element's `(args)` and `{value}` as `data-*` attributes.
 ///
 /// Follows the shared projection rule (`tomet_semantics::flatten`): a
 /// scalar or a sequence of scalars gets its own readable attribute, and
-/// when that projection would lose something -- a nested map -- the whole
-/// group is added as JSON under `data-tomet-data`.
-/// A `{...}` group's pairs, as `data-*` beside the ones `(args)` gives.
+/// when that projection would lose something -- a nested map -- both
+/// groups are added once as JSON under `data-tomet-data`.
 ///
-/// `{}` is always data, and this
-/// is where data goes in HTML -- the same shelf `(args)` already uses,
-/// invisible to the reader.
-///
-/// They are not dropped in silence: `as_data` returns a `Value::Tuple` for
-/// every group, and `plain_text` answers `""` for every map, so a
-/// `tm-value` span built from it would never be written.
+/// `{}` is always data, and this is where data goes in HTML -- the same
+/// shelf `(args)` uses, invisible to the reader. Its pairs are not dropped
+/// in silence: `plain_text` answers `""` for every map, so a `tm-value`
+/// span built from the group would never be written.
 ///
 /// A key `(args)` already spent is skipped rather than written twice,
 /// which would be invalid HTML. `(args)` wins because it is the group the
-/// reader wrote closer to the name.
-pub(crate) fn push_value_data_attrs(out: &mut String, held: &Data) {
-    let Some(data) = held.meta.as_ref().map(|v| v.as_data()) else {
+/// reader wrote closer to the name. A key in `skip` is not written.
+pub(crate) fn push_data_attrs(
+    out: &mut String,
+    args: Option<&Tuple>,
+    meta: Option<&Bindings>,
+    skip: &[&str],
+) {
+    if args.is_none() && meta.is_none() {
         return;
-    };
-    let taken: Vec<String> = held
-        .args
-        .as_ref()
-        .map(|a| {
-            flatten_data(Some(a), None)
-                .pairs
-                .into_iter()
-                .map(|(k, _)| k)
-                .collect()
-        })
-        .unwrap_or_default();
-    let skip: Vec<&str> = taken.iter().map(String::as_str).collect();
-    push_data_attrs(out, Some(&data), &skip);
-}
+    }
+    let data = flatten_data(args, meta);
 
-pub(crate) fn push_data_attrs(out: &mut String, args: Option<&Tuple>, skip: &[&str]) {
-    let Some(args) = args else {
-        return;
-    };
-    let data = flatten_data(Some(args), None);
-
+    let mut written: Vec<&str> = Vec::new();
     for (k, v) in &data.pairs {
-        if skip.contains(&k.as_str()) {
+        if skip.contains(&k.as_str()) || written.contains(&k.as_str()) {
             continue;
         }
+        written.push(k);
         push_data_attr(out, k, v);
     }
     if !skip.contains(&"target") {

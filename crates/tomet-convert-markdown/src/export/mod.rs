@@ -749,7 +749,7 @@ fn conflict_sides(el: ElementView<'_>) -> (Vec<Block>, Vec<Block>) {
 }
 
 fn push_data_attrs(out: &mut String, args: &Tuple) {
-    for (k, v) in args.named() {
+    for (k, v) in args.bindings().named_values() {
         if is_attribute_key(k) {
             out.push_str(&format!(" data-{k}=\"{}\"", escape_attr(&v.plain_text())));
         }
