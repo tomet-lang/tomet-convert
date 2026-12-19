@@ -1393,11 +1393,11 @@
         "twrit": []
       },
       "locked": {
-        "lastModified": 1796345963,
-        "narHash": "sha256-Oj+r/eBdU/IT7aJByEzTJB4ef1mnWGa800+q83CrAMs=",
+        "lastModified": 1797690422,
+        "narHash": "sha256-F9bPbYRkzi16Ht8zPwrcXrusgF3F39UeEm1TcC4rdJ0=",
         "owner": "tomet-lang",
         "repo": "tomet",
-        "rev": "d7376740074638286c4700d072145c2f4ed64553",
+        "rev": "63ed7060331813c27154c7c3412cee93ef55d6eb",
         "type": "github"
       },
       "original": {
@@ -1427,11 +1427,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796327080,
-        "narHash": "sha256-Pp5fFJCCCADR76W8Hs5TmzLEScZtftTOGah+i8+CQUk=",
+        "lastModified": 1797689191,
+        "narHash": "sha256-cAIRebnvseYjIW5IPylu4AlOmkM2ZR7vCv1m0rzBsuo=",
         "owner": "tomet-lang",
         "repo": "tomet-convert",
-        "rev": "98579f54697716a9758f4014394d4177daeb40c2",
+        "rev": "a701232f5cde9cbf220b9477b746795862030a7e",
         "type": "github"
       },
       "original": {
